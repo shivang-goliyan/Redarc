@@ -20,6 +20,8 @@ env/
 *.sqlite3
 staticfiles/
 media/
+celerybeat-schedule
+celerybeat-schedule.db
 
 # Node
 node_modules/
