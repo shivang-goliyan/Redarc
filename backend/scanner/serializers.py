@@ -1,5 +1,8 @@
 from rest_framework import serializers
-from .models import ScanTarget, Scan, Host, ScanHost, Port
+from .models import (
+    ScanTarget, Scan, Host, ScanHost, Port,
+    ServiceFingerprint, CVE,
+)
 
 
 class ScanTargetSerializer(serializers.ModelSerializer):
@@ -50,3 +53,24 @@ class PortSerializer(serializers.ModelSerializer):
         model = Port
         fields = ['id', 'scan_host', 'port_number', 'protocol', 'state', 'nmap_service', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+
+class ServiceFingerprintSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ServiceFingerprint
+        fields = [
+            'id', 'port', 'service_name', 'service_version',
+            'confidence', 'probe_type', 'raw_response', 'cpe_string', 'created_at',
+        ]
+        read_only_fields = ['id', 'created_at']
+
+
+class CVESerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CVE
+        fields = [
+            'id', 'description', 'cvss_v3_score', 'cvss_v3_vector',
+            'severity', 'exploit_available', 'patch_available',
+            'cpe_matches', 'published_at', 'last_modified', 'synced_at',
+        ]
+        read_only_fields = ['id', 'synced_at']
