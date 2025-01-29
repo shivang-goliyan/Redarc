@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import ScanTarget, Scan, Host
+from .models import ScanTarget, Scan, Host, ScanHost, Port
 
 
 class ScanTargetSerializer(serializers.ModelSerializer):
@@ -33,3 +33,20 @@ class HostSerializer(serializers.ModelSerializer):
             'data_sensitivity', 'first_seen', 'last_seen',
         ]
         read_only_fields = ['id', 'first_seen', 'last_seen']
+
+
+class ScanHostSerializer(serializers.ModelSerializer):
+    host_ip = serializers.IPAddressField(source='host.ip_address', read_only=True)
+    host_name = serializers.CharField(source='host.hostname', read_only=True)
+
+    class Meta:
+        model = ScanHost
+        fields = ['id', 'scan', 'host', 'host_ip', 'host_name', 'is_up', 'scan_time']
+        read_only_fields = ['id', 'scan_time']
+
+
+class PortSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Port
+        fields = ['id', 'scan_host', 'port_number', 'protocol', 'state', 'nmap_service', 'created_at']
+        read_only_fields = ['id', 'created_at']
