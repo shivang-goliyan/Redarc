@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import (
     ScanTarget, Scan, Host, ScanHost, Port,
-    ServiceFingerprint, CVE,
+    ServiceFingerprint, CVE, HostCVE, RiskScore,
 )
 
 
@@ -74,3 +74,25 @@ class CVESerializer(serializers.ModelSerializer):
             'cpe_matches', 'published_at', 'last_modified', 'synced_at',
         ]
         read_only_fields = ['id', 'synced_at']
+
+
+class HostCVESerializer(serializers.ModelSerializer):
+    cve_id = serializers.CharField(source='cve.id', read_only=True)
+    cvss_score = serializers.FloatField(source='cve.cvss_v3_score', read_only=True)
+
+    class Meta:
+        model = HostCVE
+        fields = ['id', 'fingerprint', 'cve', 'cve_id', 'cvss_score', 'match_confidence', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+class RiskScoreSerializer(serializers.ModelSerializer):
+    host_ip = serializers.IPAddressField(source='host.ip_address', read_only=True)
+
+    class Meta:
+        model = RiskScore
+        fields = [
+            'id', 'host', 'host_ip', 'scan', 'score',
+            'p_exploitable', 'p_impact', 'factors', 'prior_score', 'scored_at',
+        ]
+        read_only_fields = ['id']
