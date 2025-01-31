@@ -72,5 +72,47 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING('Data already exists, skipping seed'))
             return
 
-        # TODO: wire up seeding steps
-        self.stdout.write(self.style.SUCCESS('Done'))
+        user = self._create_user()
+        targets = self._create_targets(user)
+        hosts = self._create_hosts()
+
+        self.stdout.write(self.style.SUCCESS(
+            f'Seeded: 1 user, {len(targets)} targets, {len(hosts)} hosts'
+        ))
+
+    def _create_user(self) -> User:
+        user, created = User.objects.get_or_create(
+            username='admin',
+            defaults={'email': 'admin@redarc.local', 'is_staff': True, 'is_superuser': True},
+        )
+        if created:
+            user.set_password('redarc123')
+            user.save()
+            self.stdout.write(f'  Created user: admin@redarc.local')
+        return user
+
+    def _create_targets(self, user: User) -> list[ScanTarget]:
+        t1 = ScanTarget.objects.create(
+            owner=user, name='Office Network', target='192.168.1.0/24',
+            port_range='1-10000', notes='Internal office LAN segment',
+        )
+        t2 = ScanTarget.objects.create(
+            owner=user, name='DMZ', target='10.0.1.0/24',
+            port_range='1-65535', notes='Perimeter network',
+        )
+        return [t1, t2]
+
+    def _create_hosts(self) -> list[Host]:
+        now = timezone.now()
+        hosts = []
+        for i, (ip, hostname, os_guess, exposure, sens, _) in enumerate(HOST_PROFILES):
+            first_seen = now - timedelta(days=random.randint(30, 90))
+            h = Host(
+                ip_address=ip, hostname=hostname, os_guess=os_guess,
+                exposure=exposure, data_sensitivity=sens,
+            )
+            h.save()
+            # backdate first_seen via raw update since auto_now_add
+            Host.objects.filter(pk=h.pk).update(first_seen=first_seen)
+            hosts.append(h)
+        return hosts
