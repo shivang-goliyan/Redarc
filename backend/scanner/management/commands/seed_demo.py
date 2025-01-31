@@ -75,9 +75,12 @@ class Command(BaseCommand):
         user = self._create_user()
         targets = self._create_targets(user)
         hosts = self._create_hosts()
+        cves = self._create_cves()
+        scans = self._create_scans(targets)
 
         self.stdout.write(self.style.SUCCESS(
-            f'Seeded: 1 user, {len(targets)} targets, {len(hosts)} hosts'
+            f'Seeded: 1 user, {len(targets)} targets, {len(scans)} scans, '
+            f'{len(hosts)} hosts, {CVE.objects.count()} CVEs'
         ))
 
     def _create_user(self) -> User:
@@ -116,3 +119,54 @@ class Command(BaseCommand):
             Host.objects.filter(pk=h.pk).update(first_seen=first_seen)
             hosts.append(h)
         return hosts
+
+    def _create_cves(self) -> list[CVE]:
+        cve_objs = []
+        for cve_id, desc, score, vector, sev, exploit, patch, cpes in CVES:
+            obj = CVE.objects.create(
+                id=cve_id, description=desc,
+                cvss_v3_score=score, cvss_v3_vector=vector,
+                severity=sev, exploit_available=exploit, patch_available=patch,
+                cpe_matches=cpes,
+                published_at=timezone.now() - timedelta(days=random.randint(60, 365)),
+                last_modified=timezone.now() - timedelta(days=random.randint(1, 30)),
+            )
+            cve_objs.append(obj)
+        return cve_objs
+
+    def _create_scans(self, targets: list[ScanTarget]) -> list[Scan]:
+        now = timezone.now()
+        scans = []
+
+        # scan 1: office network, 3 weeks ago
+        s1 = Scan.objects.create(
+            target=targets[0], name='Weekly office scan',
+            status='completed', phase='risk_scoring', progress=100,
+            host_count=8, port_count=22,
+            started_at=now - timedelta(days=21, hours=2),
+            completed_at=now - timedelta(days=21, hours=1, minutes=45),
+        )
+        Scan.objects.filter(pk=s1.pk).update(created_at=now - timedelta(days=21, hours=2))
+
+        # scan 2: DMZ, 2 weeks ago
+        s2 = Scan.objects.create(
+            target=targets[1], name='DMZ perimeter check',
+            status='completed', phase='risk_scoring', progress=100,
+            host_count=6, port_count=18,
+            started_at=now - timedelta(days=14, hours=3),
+            completed_at=now - timedelta(days=14, hours=2, minutes=40),
+        )
+        Scan.objects.filter(pk=s2.pk).update(created_at=now - timedelta(days=14, hours=3))
+
+        # scan 3: office again, 1 week ago
+        s3 = Scan.objects.create(
+            target=targets[0], name='Office rescan',
+            status='completed', phase='risk_scoring', progress=100,
+            host_count=8, port_count=24,
+            started_at=now - timedelta(days=7, hours=1),
+            completed_at=now - timedelta(days=7, minutes=45),
+        )
+        Scan.objects.filter(pk=s3.pk).update(created_at=now - timedelta(days=7, hours=1))
+
+        scans = [s1, s2, s3]
+        return scans
