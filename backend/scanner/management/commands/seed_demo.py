@@ -44,6 +44,26 @@ CVES = [
 ]
 
 
+HOST_PROFILES = [
+    # (ip, hostname, os, exposure, sensitivity, services_indices)
+    ('192.168.1.1', 'gw-office.local', 'Linux 5.15', 'internal', 0.3, [0, 1, 4]),
+    ('192.168.1.10', 'web-prod-01.local', 'Ubuntu 22.04', 'internet', 0.8, [0, 1, 2]),
+    ('192.168.1.11', 'web-prod-02.local', 'Ubuntu 22.04', 'internet', 0.8, [0, 1, 2]),
+    ('192.168.1.20', 'db-master.local', 'Debian 12', 'internal', 0.95, [3, 6]),
+    ('192.168.1.21', 'db-replica.local', 'Debian 12', 'internal', 0.9, [6]),
+    ('192.168.1.30', 'cache-01.local', 'Alpine Linux', 'internal', 0.4, [4]),
+    ('192.168.1.50', 'monitor.local', 'CentOS 9', 'internal', 0.3, [9, 0]),
+    ('10.0.1.5', 'dmz-lb.corp', 'Linux 6.1', 'internet', 0.7, [0, 1, 5]),
+    ('10.0.1.10', 'dmz-app-01.corp', 'Ubuntu 22.04', 'internet', 0.85, [0, 1, 2, 5]),
+    ('10.0.1.11', 'dmz-app-02.corp', 'Ubuntu 22.04', 'internet', 0.85, [0, 1, 2]),
+    ('10.0.1.20', 'dmz-mail.corp', 'Debian 12', 'internet', 0.6, [7, 2]),
+    ('10.0.1.30', 'dmz-dns.corp', 'Alpine Linux', 'internal', 0.5, [8]),
+    ('10.0.1.40', 'dmz-db.corp', 'Debian 12', 'internal', 0.9, [3, 6]),
+    ('192.168.1.100', 'dev-box.local', 'Fedora 39', 'internal', 0.2, [0, 2, 3, 4]),
+    ('192.168.1.200', 'printer.local', 'Embedded', 'internal', 0.1, [0]),
+]
+
+
 class Command(BaseCommand):
     help = 'Seed database with demo scan data'
 
