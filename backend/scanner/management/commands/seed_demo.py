@@ -77,6 +77,7 @@ class Command(BaseCommand):
         hosts = self._create_hosts()
         cves = self._create_cves()
         scans = self._create_scans(targets)
+        self._populate_scan_data(scans, hosts, cves)
 
         self.stdout.write(self.style.SUCCESS(
             f'Seeded: 1 user, {len(targets)} targets, {len(scans)} scans, '
@@ -170,3 +171,92 @@ class Command(BaseCommand):
 
         scans = [s1, s2, s3]
         return scans
+
+    def _populate_scan_data(
+        self, scans: list[Scan], hosts: list[Host], cves: list[CVE],
+    ) -> None:
+        office_hosts = [h for h in hosts if h.ip_address.startswith('192.168.1.')]
+        dmz_hosts = [h for h in hosts if h.ip_address.startswith('10.0.1.')]
+
+        scan_host_map = [
+            (scans[0], office_hosts),
+            (scans[1], dmz_hosts),
+            (scans[2], office_hosts),
+        ]
+
+        for scan, scan_hosts in scan_host_map:
+            for host in scan_hosts:
+                sh = ScanHost.objects.create(scan=scan, host=host, is_up=True)
+                profile = next(p for p in HOST_PROFILES if p[0] == host.ip_address)
+                svc_indices = profile[5]
+
+                for idx in svc_indices:
+                    svc = SERVICES[idx]
+                    port_num, proto, nmap_svc, svc_name, svc_ver, cpe, probe = svc
+
+                    port = Port.objects.create(
+                        scan_host=sh, port_number=port_num,
+                        protocol=proto, state='open', nmap_service=nmap_svc,
+                    )
+
+                    fp = ServiceFingerprint.objects.create(
+                        port=port, service_name=svc_name,
+                        service_version=svc_ver,
+                        confidence=round(random.uniform(0.75, 0.99), 2),
+                        probe_type=probe,
+                        cpe_string=cpe,
+                    )
+
+                    # match CVEs by CPE prefix
+                    if cpe:
+                        matching_cves = [
+                            c for c in cves
+                            if any(cpe.startswith(m) for m in c.cpe_matches)
+                        ]
+                        for c in matching_cves:
+                            HostCVE.objects.create(
+                                fingerprint=fp, cve=c,
+                                match_confidence=round(random.uniform(0.7, 1.0), 2),
+                            )
+
+                # risk score for this host in this scan
+                self._score_host(scan, host)
+
+    def _score_host(self, scan: Scan, host: Host) -> None:
+        scan_host = ScanHost.objects.get(scan=scan, host=host)
+        fingerprints = ServiceFingerprint.objects.filter(port__scan_host=scan_host)
+        cve_matches = HostCVE.objects.filter(fingerprint__in=fingerprints)
+
+        max_cvss = 0.0
+        exploit_count = 0
+        for hc in cve_matches.select_related('cve'):
+            if hc.cve.cvss_v3_score and hc.cve.cvss_v3_score > max_cvss:
+                max_cvss = hc.cve.cvss_v3_score
+            if hc.cve.exploit_available:
+                exploit_count += 1
+
+        p_exploit = min(1.0, (max_cvss / 10) * 0.7 + (exploit_count * 0.15))
+        p_impact = host.data_sensitivity * (0.8 if host.exposure == 'internet' else 0.5)
+        score = round((p_exploit * 0.6 + p_impact * 0.4) * 100, 1)
+
+        # add some noise so repeated scans differ slightly
+        noise = random.uniform(-3, 3)
+        score = max(0, min(100, score + noise))
+
+        prior = RiskScore.objects.filter(host=host).order_by('-scored_at').first()
+
+        RiskScore.objects.create(
+            host=host, scan=scan,
+            score=round(score, 1),
+            p_exploitable=round(p_exploit, 3),
+            p_impact=round(p_impact, 3),
+            factors={
+                'max_cvss': max_cvss,
+                'exploit_count': exploit_count,
+                'open_ports': scan_host.ports.count(),
+                'exposure': host.exposure,
+                'data_sensitivity': host.data_sensitivity,
+            },
+            prior_score=prior.score if prior else None,
+            scored_at=scan.completed_at,
+        )
