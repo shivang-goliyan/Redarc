@@ -127,10 +127,11 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_FILTER_BACKENDS': (
         'django_filters.rest_framework.DjangoFilterBackend',
-        'rest_framework.filters.OrderingFilter',
+        'rest_framework.filters.SearchFilter',
     ),
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': 'redarc.pagination.DefaultCursorPagination',
     'PAGE_SIZE': 25,
+    'EXCEPTION_HANDLER': 'redarc.exceptions.api_exception_handler',
 }
 
 # JWT
