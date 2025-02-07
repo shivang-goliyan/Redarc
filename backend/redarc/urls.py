@@ -17,7 +17,10 @@ def api_root(request):
         'version': 'v1',
         'endpoints': {
             'auth': '/api/v1/auth/',
-            'scanner': '/api/v1/scanner/',
+            'targets': '/api/v1/targets/',
+            'scans': '/api/v1/scans/',
+            'hosts': '/api/v1/hosts/',
+            'accounts': '/api/v1/accounts/',
         },
     })
 
@@ -27,6 +30,6 @@ urlpatterns = [
     path('api/v1/', api_root, name='api-root'),
     path('api/v1/auth/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/v1/auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    path('api/v1/scanner/', include('scanner.urls')),
+    path('api/v1/', include('scanner.urls')),
     path('api/v1/accounts/', include('accounts.urls')),
 ]
