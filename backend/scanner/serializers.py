@@ -1,7 +1,14 @@
+import ipaddress
+import re
+
 from rest_framework import serializers
 from .models import (
     ScanTarget, Scan, Host, ScanHost, Port,
     ServiceFingerprint, CVE, HostCVE, RiskScore,
+)
+
+_HOSTNAME_RE = re.compile(
+    r'^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})*$'
 )
 
 
@@ -10,6 +17,46 @@ class ScanTargetSerializer(serializers.ModelSerializer):
         model = ScanTarget
         fields = ['id', 'name', 'target', 'port_range', 'notes', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_target(self, value: str) -> str:
+        try:
+            ipaddress.ip_address(value)
+            return value
+        except ValueError:
+            pass
+
+        try:
+            ipaddress.ip_network(value, strict=False)
+            return value
+        except ValueError:
+            pass
+
+        if _HOSTNAME_RE.match(value):
+            return value
+
+        raise serializers.ValidationError(
+            "Must be a valid IP address, CIDR range, or hostname"
+        )
+
+
+class ScanSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Scan
+        fields = ['id', 'status', 'host_count', 'port_count', 'created_at']
+        read_only_fields = fields
+
+
+class ScanTargetDetailSerializer(serializers.ModelSerializer):
+    recent_scans = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ScanTarget
+        fields = ['id', 'name', 'target', 'port_range', 'notes', 'recent_scans', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_recent_scans(self, obj: ScanTarget) -> list:
+        scans = obj.scans.all()[:5]
+        return ScanSummarySerializer(scans, many=True).data
 
 
 class ScanSerializer(serializers.ModelSerializer):
