@@ -69,10 +69,39 @@ class ScanSerializer(serializers.ModelSerializer):
             'progress', 'host_count', 'port_count', 'error_message',
             'started_at', 'completed_at', 'created_at',
         ]
-        read_only_fields = [
-            'id', 'status', 'phase', 'progress', 'host_count',
-            'port_count', 'error_message', 'started_at', 'completed_at', 'created_at',
+        read_only_fields = fields
+
+
+class ScanHostSummarySerializer(serializers.ModelSerializer):
+    host_id = serializers.UUIDField(source='host.id')
+    ip_address = serializers.IPAddressField(source='host.ip_address')
+    hostname = serializers.CharField(source='host.hostname', allow_null=True)
+    port_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ScanHost
+        fields = ['host_id', 'ip_address', 'hostname', 'is_up', 'port_count']
+
+    def get_port_count(self, obj: ScanHost) -> int:
+        return obj.ports.count()
+
+
+class ScanDetailSerializer(serializers.ModelSerializer):
+    target_name = serializers.CharField(source='target.name', read_only=True)
+    hosts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Scan
+        fields = [
+            'id', 'target', 'target_name', 'name', 'status', 'phase',
+            'progress', 'host_count', 'port_count', 'error_message',
+            'started_at', 'completed_at', 'created_at', 'hosts',
         ]
+        read_only_fields = fields
+
+    def get_hosts(self, obj: Scan) -> list:
+        scan_hosts = obj.scan_hosts.select_related('host').prefetch_related('ports')
+        return ScanHostSummarySerializer(scan_hosts, many=True).data
 
 
 class HostSerializer(serializers.ModelSerializer):

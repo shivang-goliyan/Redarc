@@ -1,9 +1,12 @@
 from rest_framework import viewsets, mixins
 from rest_framework.response import Response
+
+from .filters import ScanFilter
 from .models import ScanTarget, Scan, Host
 from .serializers import (
     ScanTargetSerializer, ScanTargetDetailSerializer,
-    ScanSerializer, HostSerializer,
+    ScanSerializer, ScanDetailSerializer,
+    HostSerializer,
 )
 
 
@@ -28,11 +31,18 @@ class ScanTargetViewSet(
         serializer.save(owner=self.request.user)
 
 
-class ScanViewSet(viewsets.ModelViewSet):
-    serializer_class = ScanSerializer
+class ScanViewSet(viewsets.ReadOnlyModelViewSet):
+    filterset_class = ScanFilter
 
     def get_queryset(self):
-        return Scan.objects.filter(target__owner=self.request.user).select_related('target')
+        return Scan.objects.filter(
+            target__owner=self.request.user,
+        ).select_related('target')
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return ScanDetailSerializer
+        return ScanSerializer
 
 
 class HostViewSet(viewsets.ReadOnlyModelViewSet):
