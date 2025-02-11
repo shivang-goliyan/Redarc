@@ -171,9 +171,18 @@ class ServiceFingerprintSerializer(serializers.ModelSerializer):
     class Meta:
         model = ServiceFingerprint
         fields = [
-            'id', 'port', 'service_name', 'service_version',
-            'confidence', 'probe_type', 'raw_response', 'cpe_string', 'created_at',
+            'id', 'service_name', 'service_version',
+            'confidence', 'probe_type', 'cpe_string', 'created_at',
         ]
+        read_only_fields = ['id', 'created_at']
+
+
+class PortWithFingerprintSerializer(serializers.ModelSerializer):
+    fingerprint = ServiceFingerprintSerializer(read_only=True)
+
+    class Meta:
+        model = Port
+        fields = ['id', 'port_number', 'protocol', 'state', 'nmap_service', 'fingerprint', 'created_at']
         read_only_fields = ['id', 'created_at']
 
 
@@ -183,9 +192,36 @@ class CVESerializer(serializers.ModelSerializer):
         fields = [
             'id', 'description', 'cvss_v3_score', 'cvss_v3_vector',
             'severity', 'exploit_available', 'patch_available',
-            'cpe_matches', 'published_at', 'last_modified', 'synced_at',
+            'published_at', 'last_modified',
         ]
-        read_only_fields = ['id', 'synced_at']
+
+
+class HostCVEDetailSerializer(serializers.ModelSerializer):
+    cve = CVESerializer(read_only=True)
+    port_number = serializers.IntegerField(source='fingerprint.port.port_number', read_only=True)
+    service_name = serializers.CharField(source='fingerprint.service_name', read_only=True)
+
+    class Meta:
+        model = HostCVE
+        fields = ['id', 'cve', 'port_number', 'service_name', 'match_confidence', 'created_at']
+        read_only_fields = fields
+
+
+class ScanHostSerializer(serializers.ModelSerializer):
+    host_ip = serializers.IPAddressField(source='host.ip_address', read_only=True)
+    host_name = serializers.CharField(source='host.hostname', read_only=True)
+
+    class Meta:
+        model = ScanHost
+        fields = ['id', 'scan', 'host', 'host_ip', 'host_name', 'is_up', 'scan_time']
+        read_only_fields = ['id', 'scan_time']
+
+
+class PortSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Port
+        fields = ['id', 'scan_host', 'port_number', 'protocol', 'state', 'nmap_service', 'created_at']
+        read_only_fields = ['id', 'created_at']
 
 
 class HostCVESerializer(serializers.ModelSerializer):
