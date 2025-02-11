@@ -6,7 +6,7 @@ from .models import ScanTarget, Scan, Host
 from .serializers import (
     ScanTargetSerializer, ScanTargetDetailSerializer,
     ScanSerializer, ScanDetailSerializer,
-    HostSerializer,
+    HostDetailSerializer, HostUpdateSerializer,
 )
 
 
@@ -45,6 +45,15 @@ class ScanViewSet(viewsets.ReadOnlyModelViewSet):
         return ScanSerializer
 
 
-class HostViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = HostSerializer
+class HostViewSet(
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
     queryset = Host.objects.all()
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_serializer_class(self):
+        if self.action == 'partial_update':
+            return HostUpdateSerializer
+        return HostDetailSerializer

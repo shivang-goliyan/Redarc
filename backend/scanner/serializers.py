@@ -104,6 +104,18 @@ class ScanDetailSerializer(serializers.ModelSerializer):
         return ScanHostSummarySerializer(scan_hosts, many=True).data
 
 
+class RiskScoreSerializer(serializers.ModelSerializer):
+    host_ip = serializers.IPAddressField(source='host.ip_address', read_only=True)
+
+    class Meta:
+        model = RiskScore
+        fields = [
+            'id', 'host', 'host_ip', 'scan', 'score',
+            'p_exploitable', 'p_impact', 'factors', 'prior_score', 'scored_at',
+        ]
+        read_only_fields = ['id']
+
+
 class HostSerializer(serializers.ModelSerializer):
     class Meta:
         model = Host
@@ -112,6 +124,30 @@ class HostSerializer(serializers.ModelSerializer):
             'data_sensitivity', 'first_seen', 'last_seen',
         ]
         read_only_fields = ['id', 'first_seen', 'last_seen']
+
+
+class HostDetailSerializer(serializers.ModelSerializer):
+    latest_risk_score = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Host
+        fields = [
+            'id', 'ip_address', 'hostname', 'os_guess', 'exposure',
+            'data_sensitivity', 'first_seen', 'last_seen', 'latest_risk_score',
+        ]
+        read_only_fields = ['id', 'ip_address', 'hostname', 'os_guess', 'first_seen', 'last_seen']
+
+    def get_latest_risk_score(self, obj: Host):
+        score = obj.risk_scores.order_by('-scored_at').first()
+        if not score:
+            return None
+        return RiskScoreSerializer(score).data
+
+
+class HostUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Host
+        fields = ['exposure', 'data_sensitivity']
 
 
 class ScanHostSerializer(serializers.ModelSerializer):
@@ -160,15 +196,3 @@ class HostCVESerializer(serializers.ModelSerializer):
         model = HostCVE
         fields = ['id', 'fingerprint', 'cve', 'cve_id', 'cvss_score', 'match_confidence', 'created_at']
         read_only_fields = ['id', 'created_at']
-
-
-class RiskScoreSerializer(serializers.ModelSerializer):
-    host_ip = serializers.IPAddressField(source='host.ip_address', read_only=True)
-
-    class Meta:
-        model = RiskScore
-        fields = [
-            'id', 'host', 'host_ip', 'scan', 'score',
-            'p_exploitable', 'p_impact', 'factors', 'prior_score', 'scored_at',
-        ]
-        read_only_fields = ['id']
