@@ -70,3 +70,39 @@ class NmapScanner:
         hosts = list(nm.all_hosts())
         logger.info("Discovery found %d hosts on %s", len(hosts), target)
         return hosts
+
+    def scan_ports(self, host: str, port_range: str = "1-1000") -> list[PortResult]:
+        """SYN scan ports on a single host."""
+        nm = self._make_scanner()
+
+        try:
+            nm.scan(
+                hosts=host,
+                ports=port_range,
+                arguments=f'-sS --host-timeout {self.timeout}',
+            )
+        except nmap.PortScannerError as exc:
+            msg = str(exc).lower()
+            if 'timeout' in msg:
+                raise ScanTimeout(f"port scan timed out for {host}") from exc
+            raise ScanError(str(exc)) from exc
+
+        results: list[PortResult] = []
+
+        if host not in nm.all_hosts():
+            logger.warning("Host %s appears down during port scan", host)
+            return results
+
+        for proto in nm[host].all_protocols():
+            ports = nm[host][proto]
+            for port_num in sorted(ports.keys()):
+                info = ports[port_num]
+                results.append(PortResult(
+                    port=port_num,
+                    protocol=proto,
+                    state=info.get('state', 'unknown'),
+                    service_hint=info.get('name') or None,
+                ))
+
+        logger.info("Port scan on %s found %d ports", host, len(results))
+        return results
