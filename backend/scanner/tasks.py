@@ -1,7 +1,14 @@
 import logging
 from celery import shared_task
+from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
+
+PROGRESS_KEY = 'scan:{scan_id}:progress'
+
+
+def _set_progress(scan_id: str, phase: str, pct: int) -> None:
+    cache.set(PROGRESS_KEY.format(scan_id=scan_id), {'phase': phase, 'pct': pct}, timeout=3600)
 
 
 @shared_task
