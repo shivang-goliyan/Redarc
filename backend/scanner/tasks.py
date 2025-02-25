@@ -55,6 +55,66 @@ def task_discover(self, scan_id: str) -> dict:
     return {'hosts_found': host_count}
 
 
+@shared_task(bind=True, max_retries=0)
+def task_port_scan(self, scan_id: str) -> dict:
+    """Scan ports on every host linked to this scan."""
+    from django.utils import timezone
+    from .models import Scan, ScanHost, Port
+    from .nmap_wrapper import NmapScanner, ScanError
+
+    scan = Scan.objects.select_related('target').get(pk=scan_id)
+    scan.phase = Scan.Phase.PORT_SCAN
+    scan.save(update_fields=['phase'])
+
+    _set_progress(scan_id, 'port_scan', 0)
+
+    scan_hosts = list(ScanHost.objects.filter(scan=scan).select_related('host'))
+    total = len(scan_hosts)
+
+    if not total:
+        scan.status = Scan.Status.COMPLETED
+        scan.completed_at = timezone.now()
+        scan.save(update_fields=['status', 'completed_at'])
+        return {'ports_found': 0}
+
+    scanner = NmapScanner()
+    port_range = scan.target.port_range or '1-1000'
+    total_ports = 0
+
+    for idx, sh in enumerate(scan_hosts):
+        ip = str(sh.host.ip_address)
+        try:
+            results = scanner.scan_ports(ip, port_range)
+        except ScanError as exc:
+            logger.warning("Port scan failed for %s in scan %s: %s", ip, scan_id, exc)
+            sh.is_up = False
+            sh.save(update_fields=['is_up'])
+            continue
+
+        for pr in results:
+            Port.objects.update_or_create(
+                scan_host=sh,
+                port_number=pr.port,
+                protocol=pr.protocol,
+                defaults={
+                    'state': pr.state,
+                    'nmap_service': pr.service_hint,
+                },
+            )
+            total_ports += 1
+
+        pct = int(((idx + 1) / total) * 100)
+        _set_progress(scan_id, 'port_scan', pct)
+
+    scan.port_count = total_ports
+    scan.status = Scan.Status.COMPLETED
+    scan.completed_at = timezone.now()
+    scan.save(update_fields=['port_count', 'status', 'completed_at'])
+
+    logger.info("Scan %s port scan done — %d ports across %d hosts", scan_id, total_ports, total)
+    return {'ports_found': total_ports}
+
+
 @shared_task
 def sync_nvd_cves() -> dict[str, int]:
     """Pull latest CVE data from NVD. Implemented in Phase 3."""
