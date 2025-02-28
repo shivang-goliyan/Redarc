@@ -158,3 +158,29 @@ class TestNmapScannerPortScan:
         protos = {r.protocol for r in results}
         assert 'tcp' in protos
         assert 'udp' in protos
+
+
+class TestPortResultDataclass:
+    def test_equality(self):
+        a = PortResult(80, 'tcp', 'open', 'http')
+        b = PortResult(80, 'tcp', 'open', 'http')
+        assert a == b
+
+    def test_default_service(self):
+        p = PortResult(22, 'tcp', 'open')
+        assert p.service_hint is None
+
+
+class TestHostResultDataclass:
+    def test_defaults(self):
+        h = HostResult(ip='10.0.0.1')
+        assert h.hostname is None
+        assert h.ports == []
+
+    def test_with_ports(self):
+        h = HostResult(
+            ip='10.0.0.1',
+            hostname='web01',
+            ports=[PortResult(80, 'tcp', 'open', 'http')],
+        )
+        assert len(h.ports) == 1
