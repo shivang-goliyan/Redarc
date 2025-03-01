@@ -7,6 +7,7 @@ from scanner.nmap_wrapper import (
     NmapScanner, PortResult, HostResult,
     NmapNotFound, ScanTimeout, InvalidTarget, ScanError,
 )
+from scanner.models import Scan, Host, ScanHost, Port
 
 
 def _mock_discovery_result(hosts: dict) -> MagicMock:
@@ -184,3 +185,64 @@ class TestHostResultDataclass:
             ports=[PortResult(80, 'tcp', 'open', 'http')],
         )
         assert len(h.ports) == 1
+
+
+@pytest.mark.django_db
+class TestTaskDiscover:
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_creates_hosts(self, mock_cls, scan_target, scan):
+        scan.status = Scan.Status.PENDING
+        scan.save()
+
+        nm = _mock_discovery_result({
+            '192.168.1.5': {},
+            '192.168.1.20': {},
+        })
+        mock_cls.return_value = nm
+
+        from scanner.tasks import task_discover
+        with patch('scanner.tasks.task_port_scan.delay') as mock_chain:
+            result = task_discover(str(scan.id))
+
+        assert result['hosts_found'] == 2
+        assert Host.objects.filter(ip_address='192.168.1.5').exists()
+        assert Host.objects.filter(ip_address='192.168.1.20').exists()
+        assert ScanHost.objects.filter(scan=scan).count() == 2
+
+        scan.refresh_from_db()
+        assert scan.status == Scan.Status.RUNNING
+        assert scan.host_count == 2
+
+        mock_chain.assert_called_once_with(str(scan.id))
+
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_handles_scan_error(self, mock_cls, scan_target, scan):
+        scan.status = Scan.Status.PENDING
+        scan.save()
+
+        nm = MagicMock()
+        nm.scan.side_effect = nmap.PortScannerError('Failed to resolve "bad"')
+        mock_cls.return_value = nm
+
+        from scanner.tasks import task_discover
+        result = task_discover(str(scan.id))
+
+        assert 'error' in result
+        scan.refresh_from_db()
+        assert scan.status == Scan.Status.FAILED
+        assert scan.error_message
+
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_reuses_existing_host(self, mock_cls, scan_target, scan, host):
+        scan.status = Scan.Status.PENDING
+        scan.save()
+
+        nm = _mock_discovery_result({'192.168.1.10': {}})
+        mock_cls.return_value = nm
+
+        from scanner.tasks import task_discover
+        with patch('scanner.tasks.task_port_scan.delay'):
+            result = task_discover(str(scan.id))
+
+        assert result['hosts_found'] == 1
+        assert Host.objects.filter(ip_address='192.168.1.10').count() == 1
