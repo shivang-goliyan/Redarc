@@ -246,3 +246,81 @@ class TestTaskDiscover:
 
         assert result['hosts_found'] == 1
         assert Host.objects.filter(ip_address='192.168.1.10').count() == 1
+
+
+@pytest.mark.django_db
+class TestTaskPortScan:
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_creates_ports(self, mock_cls, scan_target, scan, host, scan_host):
+        scan.phase = Scan.Phase.DISCOVERY
+        scan.status = Scan.Status.RUNNING
+        scan.save()
+
+        nm = _mock_port_result(str(host.ip_address), {
+            'tcp': {
+                22: {'state': 'open', 'name': 'ssh'},
+                80: {'state': 'open', 'name': 'http'},
+            },
+        })
+        mock_cls.return_value = nm
+
+        from scanner.tasks import task_port_scan
+        result = task_port_scan(str(scan.id))
+
+        assert result['ports_found'] == 2
+        assert Port.objects.filter(scan_host=scan_host).count() == 2
+        assert Port.objects.filter(port_number=22, nmap_service='ssh').exists()
+
+        scan.refresh_from_db()
+        assert scan.status == Scan.Status.COMPLETED
+        assert scan.port_count == 2
+
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_no_hosts(self, mock_cls, scan_target, scan):
+        scan.status = Scan.Status.RUNNING
+        scan.save()
+
+        from scanner.tasks import task_port_scan
+        result = task_port_scan(str(scan.id))
+
+        assert result['ports_found'] == 0
+        scan.refresh_from_db()
+        assert scan.status == Scan.Status.COMPLETED
+
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_host_unreachable(self, mock_cls, scan_target, scan, host, scan_host):
+        scan.status = Scan.Status.RUNNING
+        scan.save()
+
+        nm = MagicMock()
+        nm.scan.side_effect = nmap.PortScannerError('Timeout error')
+        mock_cls.return_value = nm
+
+        from scanner.tasks import task_port_scan
+        result = task_port_scan(str(scan.id))
+
+        assert result['ports_found'] == 0
+        scan_host.refresh_from_db()
+        assert scan_host.is_up is False
+
+        scan.refresh_from_db()
+        assert scan.status == Scan.Status.COMPLETED
+
+    @patch('scanner.nmap_wrapper.nmap.PortScanner')
+    def test_updates_existing_port(self, mock_cls, scan_target, scan, host, scan_host, port):
+        scan.status = Scan.Status.RUNNING
+        scan.save()
+
+        nm = _mock_port_result(str(host.ip_address), {
+            'tcp': {
+                80: {'state': 'filtered', 'name': 'http'},
+            },
+        })
+        mock_cls.return_value = nm
+
+        from scanner.tasks import task_port_scan
+        result = task_port_scan(str(scan.id))
+
+        assert result['ports_found'] == 1
+        port.refresh_from_db()
+        assert port.state == 'filtered'
