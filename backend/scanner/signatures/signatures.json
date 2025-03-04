@@ -1,4 +1,66 @@
 {
-  "version": "0.1.0",
-  "signatures": []
+  "version": "1.0.0",
+  "signatures": [
+    {
+      "service": "nginx",
+      "vendor": "nginx",
+      "product": "nginx",
+      "protocol": "http",
+      "probes": [
+        {
+          "type": "http_header",
+          "description": "Server header match",
+          "match": "^nginx/?(.*)$",
+          "header": "server",
+          "version_group": 1,
+          "confidence": 0.95
+        },
+        {
+          "type": "http_body",
+          "description": "Default error page",
+          "match": "<center>nginx/([\\d.]+)</center>",
+          "version_group": 1,
+          "confidence": 0.85
+        },
+        {
+          "type": "http_body",
+          "description": "Welcome page title",
+          "match": "<title>Welcome to nginx!</title>",
+          "version_group": null,
+          "confidence": 0.7
+        }
+      ]
+    },
+    {
+      "service": "apache",
+      "vendor": "apache",
+      "product": "http_server",
+      "protocol": "http",
+      "probes": [
+        {
+          "type": "http_header",
+          "description": "Server header match",
+          "match": "^Apache/?([\\d.]*)\\s?",
+          "header": "server",
+          "version_group": 1,
+          "confidence": 0.95
+        },
+        {
+          "type": "http_body",
+          "description": "Default test page",
+          "match": "Apache/([\\d.]+)\\s+\\(",
+          "version_group": 1,
+          "confidence": 0.8
+        },
+        {
+          "type": "http_header",
+          "description": "ETag format heuristic",
+          "match": "^\"[0-9a-f]+-[0-9a-f]+-[0-9a-f]+\"$",
+          "header": "etag",
+          "version_group": null,
+          "confidence": 0.4
+        }
+      ]
+    }
+  ]
 }
