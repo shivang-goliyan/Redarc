@@ -61,6 +61,61 @@
           "confidence": 0.4
         }
       ]
+    },
+    {
+      "service": "iis",
+      "vendor": "microsoft",
+      "product": "iis",
+      "protocol": "http",
+      "probes": [
+        {
+          "type": "http_header",
+          "description": "Server header match",
+          "match": "^Microsoft-IIS/([\\d.]+)$",
+          "header": "server",
+          "version_group": 1,
+          "confidence": 0.95
+        },
+        {
+          "type": "http_header",
+          "description": "X-Powered-By ASP.NET",
+          "match": "^ASP\\.NET",
+          "header": "x-powered-by",
+          "version_group": null,
+          "confidence": 0.6
+        }
+      ]
+    },
+    {
+      "service": "tomcat",
+      "vendor": "apache",
+      "product": "tomcat",
+      "protocol": "http",
+      "probes": [
+        {
+          "type": "http_header",
+          "description": "Server header match",
+          "match": "^Apache-Coyote/([\\d.]+)$",
+          "header": "server",
+          "version_group": 1,
+          "confidence": 0.9
+        },
+        {
+          "type": "http_body",
+          "description": "Tomcat default page",
+          "match": "Apache Tomcat/([\\d.]+)",
+          "version_group": 1,
+          "confidence": 0.85
+        },
+        {
+          "type": "http_header",
+          "description": "Server header direct",
+          "match": "^Apache Tomcat/([\\d.]+)$",
+          "header": "server",
+          "version_group": 1,
+          "confidence": 0.95
+        }
+      ]
     }
   ]
 }
