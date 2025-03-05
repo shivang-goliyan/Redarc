@@ -116,6 +116,72 @@
           "confidence": 0.95
         }
       ]
+    },
+    {
+      "service": "openssh",
+      "vendor": "openbsd",
+      "product": "openssh",
+      "protocol": "ssh",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "SSH banner version",
+          "match": "SSH-[\\d.]+-OpenSSH_([\\w._-]+)",
+          "version_group": 1,
+          "confidence": 0.95
+        },
+        {
+          "type": "banner",
+          "description": "SSH protocol only",
+          "match": "^SSH-([\\d.]+)-",
+          "version_group": null,
+          "confidence": 0.5
+        }
+      ]
+    },
+    {
+      "service": "postfix",
+      "vendor": "postfix",
+      "product": "postfix",
+      "protocol": "smtp",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "SMTP banner match",
+          "match": "Postfix",
+          "version_group": null,
+          "confidence": 0.85
+        },
+        {
+          "type": "banner",
+          "description": "ESMTP Postfix",
+          "match": "ESMTP Postfix\\s*\\(?([^)]*)?\\)?",
+          "version_group": 1,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "service": "exim",
+      "vendor": "exim",
+      "product": "exim",
+      "protocol": "smtp",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "Exim SMTP banner",
+          "match": "Exim ([\\d.]+)",
+          "version_group": 1,
+          "confidence": 0.95
+        },
+        {
+          "type": "banner",
+          "description": "Exim ESMTP",
+          "match": "ESMTP Exim",
+          "version_group": null,
+          "confidence": 0.8
+        }
+      ]
     }
   ]
 }
