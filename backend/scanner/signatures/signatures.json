@@ -182,6 +182,108 @@
           "confidence": 0.8
         }
       ]
+    },
+    {
+      "service": "mysql",
+      "vendor": "oracle",
+      "product": "mysql",
+      "protocol": "mysql",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "MySQL version string",
+          "match": "([\\d.]+)-?(\\w+)?.*mysql",
+          "version_group": 1,
+          "confidence": 0.9
+        },
+        {
+          "type": "banner",
+          "description": "MariaDB variant",
+          "match": "([\\d.]+)-MariaDB",
+          "version_group": 1,
+          "confidence": 0.9
+        },
+        {
+          "type": "banner",
+          "description": "MySQL greeting packet",
+          "match": "mysql_native_password",
+          "version_group": null,
+          "confidence": 0.7
+        }
+      ]
+    },
+    {
+      "service": "postgresql",
+      "vendor": "postgresql",
+      "product": "postgresql",
+      "protocol": "postgresql",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "Error response with version",
+          "match": "PostgreSQL ([\\d.]+)",
+          "version_group": 1,
+          "confidence": 0.85
+        },
+        {
+          "type": "banner",
+          "description": "Auth method indicator",
+          "match": "^R.{4}",
+          "version_group": null,
+          "confidence": 0.5
+        }
+      ]
+    },
+    {
+      "service": "redis",
+      "vendor": "redis",
+      "product": "redis",
+      "protocol": "redis",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "INFO redis_version",
+          "match": "redis_version:([\\d.]+)",
+          "version_group": 1,
+          "confidence": 0.95
+        },
+        {
+          "type": "banner",
+          "description": "Redis mode",
+          "match": "redis_mode:(\\w+)",
+          "version_group": null,
+          "confidence": 0.8
+        },
+        {
+          "type": "banner",
+          "description": "NOAUTH response",
+          "match": "-NOAUTH",
+          "version_group": null,
+          "confidence": 0.75
+        }
+      ]
+    },
+    {
+      "service": "mongodb",
+      "vendor": "mongodb",
+      "product": "mongodb",
+      "protocol": "mongodb",
+      "probes": [
+        {
+          "type": "banner",
+          "description": "isMaster version field",
+          "match": "\"version\"\\s*:\\s*\"([\\d.]+)\"",
+          "version_group": 1,
+          "confidence": 0.9
+        },
+        {
+          "type": "banner",
+          "description": "MongoDB wire protocol",
+          "match": "ismaster|isMaster",
+          "version_group": null,
+          "confidence": 0.65
+        }
+      ]
     }
   ]
 }
