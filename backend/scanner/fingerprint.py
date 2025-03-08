@@ -83,3 +83,15 @@ class FingerprintEngine:
                 return 'mongodb'
         return PORT_PROTOCOL_MAP.get(port, 'unknown')
 
+
+    async def _probe_http(self, host: str, port: int) -> dict[str, str]:
+        """Send GET / and return headers + body."""
+        scheme = 'https' if port in (443, 8443) else 'http'
+        url = f"{scheme}://{host}:{port}/"
+
+        async with httpx.AsyncClient(verify=False, timeout=PROBE_TIMEOUT, follow_redirects=False) as client:
+            resp = await client.get(url)
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            body = resp.text[:4096]
+            return {'headers': headers, 'body': body, 'status': str(resp.status_code)}
+
