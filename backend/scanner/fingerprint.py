@@ -1,0 +1,85 @@
+import asyncio
+import json
+import logging
+import re
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+PROBE_TIMEOUT = 5
+
+# port → protocol mapping for probe selection
+PORT_PROTOCOL_MAP: dict[int, str] = {
+    22: 'ssh',
+    25: 'smtp', 465: 'smtp', 587: 'smtp',
+    80: 'http', 8080: 'http', 8443: 'http', 8000: 'http', 8888: 'http',
+    443: 'http',
+    3306: 'mysql',
+    5432: 'postgresql',
+    6379: 'redis',
+    27017: 'mongodb',
+}
+
+VENDOR_MAP: dict[str, str] = {
+    'nginx': 'nginx',
+    'apache': 'apache',
+    'iis': 'microsoft',
+    'tomcat': 'apache',
+    'openssh': 'openbsd',
+    'postfix': 'postfix',
+    'exim': 'exim',
+    'mysql': 'oracle',
+    'postgresql': 'postgresql',
+    'redis': 'redis',
+    'mongodb': 'mongodb',
+}
+
+
+@dataclass
+class FingerprintResult:
+    service_name: str
+    service_version: str | None
+    confidence: float
+    probe_type: str
+    raw_response: str
+    cpe_string: str | None
+
+
+class FingerprintEngine:
+    def __init__(self, signatures_path: str | Path | None = None) -> None:
+        if signatures_path is None:
+            signatures_path = Path(__file__).parent / 'signatures' / 'signatures.json'
+        self.signatures_path = Path(signatures_path)
+        self._signatures: list[dict] = []
+        self._load_signatures()
+
+    def _load_signatures(self) -> None:
+        with open(self.signatures_path) as f:
+            data = json.load(f)
+        self._signatures = data.get('signatures', [])
+        logger.debug("Loaded %d signatures from %s", len(self._signatures), self.signatures_path)
+
+    def _guess_protocol(self, port: int, nmap_hint: str | None = None) -> str:
+        """Determine which protocol probe to use for a given port."""
+        if nmap_hint:
+            hint = nmap_hint.lower()
+            if hint in ('http', 'https', 'http-proxy'):
+                return 'http'
+            if hint == 'ssh':
+                return 'ssh'
+            if hint in ('smtp', 'smtps', 'submission'):
+                return 'smtp'
+            if hint == 'mysql':
+                return 'mysql'
+            if hint in ('postgresql', 'postgres'):
+                return 'postgresql'
+            if hint == 'redis':
+                return 'redis'
+            if hint in ('mongodb', 'mongod'):
+                return 'mongodb'
+        return PORT_PROTOCOL_MAP.get(port, 'unknown')
+
