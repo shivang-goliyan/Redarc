@@ -95,3 +95,33 @@ class FingerprintEngine:
             body = resp.text[:4096]
             return {'headers': headers, 'body': body, 'status': str(resp.status_code)}
 
+
+    async def _probe_ssh(self, host: str, port: int) -> bytes:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port),
+            timeout=PROBE_TIMEOUT,
+        )
+        try:
+            banner = await asyncio.wait_for(reader.readline(), timeout=PROBE_TIMEOUT)
+            return banner
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def _probe_smtp(self, host: str, port: int) -> bytes:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port),
+            timeout=PROBE_TIMEOUT,
+        )
+        try:
+            banner = await asyncio.wait_for(reader.read(1024), timeout=PROBE_TIMEOUT)
+            writer.write(b'EHLO redarc.local\r\n')
+            await writer.drain()
+            ehlo_resp = await asyncio.wait_for(reader.read(2048), timeout=PROBE_TIMEOUT)
+            return banner + ehlo_resp
+        finally:
+            writer.write(b'QUIT\r\n')
+            await writer.drain()
+            writer.close()
+            await writer.wait_closed()
+
