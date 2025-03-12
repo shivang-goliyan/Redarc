@@ -125,3 +125,41 @@ class FingerprintEngine:
             writer.close()
             await writer.wait_closed()
 
+
+    async def _probe_mysql(self, host: str, port: int) -> bytes:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port),
+            timeout=PROBE_TIMEOUT,
+        )
+        try:
+            greeting = await asyncio.wait_for(reader.read(1024), timeout=PROBE_TIMEOUT)
+            return greeting
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def _probe_postgresql(self, host: str, port: int) -> bytes:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port),
+            timeout=PROBE_TIMEOUT,
+        )
+        try:
+            # send SSLRequest (length=8, code=80877103)
+            writer.write(struct.pack('!II', 8, 80877103))
+            await writer.drain()
+            ssl_resp = await asyncio.wait_for(reader.read(1), timeout=PROBE_TIMEOUT)
+
+            # send StartupMessage with dummy user to trigger error containing version
+            user = b'redarc\x00'
+            db = b'redarc\x00'
+            payload = b'\x00\x03\x00\x00user\x00' + user + b'database\x00' + db + b'\x00'
+            length = 4 + len(payload)
+            writer.write(struct.pack('!I', length) + payload)
+            await writer.drain()
+
+            resp = await asyncio.wait_for(reader.read(4096), timeout=PROBE_TIMEOUT)
+            return ssl_resp + resp
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
