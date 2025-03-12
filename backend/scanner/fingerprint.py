@@ -163,3 +163,58 @@ class FingerprintEngine:
             writer.close()
             await writer.wait_closed()
 
+
+    async def _probe_redis(self, host: str, port: int) -> bytes:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port),
+            timeout=PROBE_TIMEOUT,
+        )
+        try:
+            writer.write(b'*1\r\n$4\r\nINFO\r\n')
+            await writer.drain()
+            resp = await asyncio.wait_for(reader.read(8192), timeout=PROBE_TIMEOUT)
+            return resp
+        finally:
+            writer.write(b'*1\r\n$4\r\nQUIT\r\n')
+            await writer.drain()
+            writer.close()
+            await writer.wait_closed()
+
+    async def _probe_mongodb(self, host: str, port: int) -> bytes:
+        """Send an isMaster command using MongoDB wire protocol (OP_QUERY)."""
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port),
+            timeout=PROBE_TIMEOUT,
+        )
+        try:
+            # minimal isMaster query in OP_QUERY format
+            # BSON document: {"isMaster": 1}
+            doc = (
+                b'\x15\x00\x00\x00'  # doc length = 21
+                b'\x10'              # type: int32
+                b'isMaster\x00'      # field name
+                b'\x01\x00\x00\x00'  # value: 1
+                b'\x00'              # terminator
+            )
+            ns = b'admin.$cmd\x00'
+            # OP_QUERY header
+            flags = struct.pack('<I', 0)
+            skip = struct.pack('<I', 0)
+            ret = struct.pack('<I', 1)
+            body = flags + ns + skip + ret + doc
+
+            request_id = 1
+            response_to = 0
+            op_code = 2004  # OP_QUERY
+            msg_len = 16 + len(body)
+            header = struct.pack('<IIII', msg_len, request_id, response_to, op_code)
+
+            writer.write(header + body)
+            await writer.drain()
+
+            resp = await asyncio.wait_for(reader.read(8192), timeout=PROBE_TIMEOUT)
+            return resp
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
