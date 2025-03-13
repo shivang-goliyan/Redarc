@@ -218,3 +218,25 @@ class FingerprintEngine:
             writer.close()
             await writer.wait_closed()
 
+
+    async def _run_probe(self, host: str, port: int, protocol: str) -> dict | bytes | None:
+        """Dispatch to the correct probe. Returns None on failure."""
+        probe_map = {
+            'http': self._probe_http,
+            'ssh': self._probe_ssh,
+            'smtp': self._probe_smtp,
+            'mysql': self._probe_mysql,
+            'postgresql': self._probe_postgresql,
+            'redis': self._probe_redis,
+            'mongodb': self._probe_mongodb,
+        }
+        probe_fn = probe_map.get(protocol)
+        if not probe_fn:
+            return None
+
+        try:
+            return await probe_fn(host, port)
+        except (OSError, asyncio.TimeoutError, httpx.HTTPError) as exc:
+            logger.debug("Probe %s failed for %s:%d — %s", protocol, host, port, exc)
+            return None
+
