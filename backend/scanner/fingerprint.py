@@ -326,3 +326,52 @@ class FingerprintEngine:
             return probe_data.decode('utf-8', errors='replace')[:2048]
         return str(probe_data)[:2048]
 
+
+    def _build_cpe(self, sig: dict, version: str | None) -> str | None:
+        vendor = sig.get('vendor', '*')
+        product = sig.get('product', sig['service'])
+        v = version or '*'
+        return f"cpe:2.3:a:{vendor}:{product}:{v}:*:*:*:*:*:*:*"
+
+    async def fingerprint_port(
+        self, host: str, port: int, protocol: str | None = None, nmap_hint: str | None = None
+    ) -> FingerprintResult | None:
+        """Probe a single port and match against signatures."""
+        if protocol is None:
+            protocol = self._guess_protocol(port, nmap_hint)
+
+        if protocol == 'unknown':
+            return None
+
+        probe_data = await self._run_probe(host, port, protocol)
+        if probe_data is None:
+            return None
+
+        return self._match_signatures(protocol, probe_data)
+
+    async def fingerprint_host(
+        self, host: str, ports: list[dict]
+    ) -> list[FingerprintResult]:
+        """
+        Fingerprint all ports on a host concurrently.
+
+        ports: list of dicts with keys 'port', 'protocol' (tcp/udp), 'nmap_service'.
+        """
+        tasks = []
+        for p in ports:
+            port_num = p['port']
+            nmap_hint = p.get('nmap_service')
+            tasks.append(self.fingerprint_port(host, port_num, nmap_hint=nmap_hint))
+
+        results_raw = await asyncio.gather(*tasks, return_exceptions=True)
+
+        results: list[FingerprintResult] = []
+        for r in results_raw:
+            if isinstance(r, FingerprintResult):
+                results.append(r)
+            elif isinstance(r, Exception):
+                logger.debug("Fingerprint task exception: %s", r)
+
+        results.sort(key=lambda r: r.confidence, reverse=True)
+        return results
+
