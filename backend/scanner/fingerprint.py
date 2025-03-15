@@ -240,3 +240,89 @@ class FingerprintEngine:
             logger.debug("Probe %s failed for %s:%d — %s", protocol, host, port, exc)
             return None
 
+
+    def _match_signatures(self, protocol: str, probe_data: dict | bytes) -> FingerprintResult | None:
+        """Match probe response against all signatures for this protocol."""
+        best: FingerprintResult | None = None
+
+        for sig in self._signatures:
+            if sig['protocol'] != protocol:
+                continue
+
+            for probe_def in sig['probes']:
+                text = self._extract_text(probe_data, probe_def)
+                if text is None:
+                    continue
+
+                m = re.search(probe_def['match'], text, re.IGNORECASE)
+                if not m:
+                    continue
+
+                version = None
+                vg = probe_def.get('version_group')
+                if vg is not None:
+                    try:
+                        version = m.group(vg)
+                        if version == '':
+                            version = None
+                    except IndexError:
+                        version = None
+
+                base_conf = probe_def['confidence']
+                # exact version > partial > no version
+                if version:
+                    quality = 1.0
+                else:
+                    quality = 0.7
+
+                confidence = base_conf * quality
+
+                raw = self._raw_summary(probe_data)
+                cpe = self._build_cpe(sig, version)
+
+                result = FingerprintResult(
+                    service_name=sig['service'],
+                    service_version=version,
+                    confidence=confidence,
+                    probe_type=probe_def['type'],
+                    raw_response=raw[:2048],
+                    cpe_string=cpe,
+                )
+
+                if best is None or confidence > best.confidence:
+                    best = result
+
+        return best
+
+    def _extract_text(self, probe_data: dict | bytes, probe_def: dict) -> str | None:
+        ptype = probe_def['type']
+
+        if isinstance(probe_data, dict):
+            if ptype == 'http_header':
+                header = probe_def.get('header', '').lower()
+                return probe_data.get('headers', {}).get(header)
+            if ptype == 'http_body':
+                return probe_data.get('body')
+            return None
+
+        # bytes-based probes
+        if isinstance(probe_data, (bytes, bytearray)):
+            try:
+                return probe_data.decode('utf-8', errors='replace')
+            except Exception:
+                return probe_data.hex()
+
+        return None
+
+    def _raw_summary(self, probe_data: dict | bytes) -> str:
+        if isinstance(probe_data, dict):
+            parts = []
+            if 'status' in probe_data:
+                parts.append(f"HTTP {probe_data['status']}")
+            for k, v in probe_data.get('headers', {}).items():
+                parts.append(f"{k}: {v}")
+            return '\n'.join(parts)
+        if isinstance(probe_data, (bytes, bytearray)):
+            return probe_data.decode('utf-8', errors='replace')[:2048]
+        return str(probe_data)[:2048]
+
