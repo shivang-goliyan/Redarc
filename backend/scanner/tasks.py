@@ -115,6 +115,70 @@ def task_port_scan(self, scan_id: str) -> dict:
     return {'ports_found': total_ports}
 
 
+@shared_task(bind=True, max_retries=0)
+def task_fingerprint(self, scan_id: str) -> dict:
+    """Run fingerprint engine on all open ports for a scan."""
+    import asyncio
+    from django.utils import timezone
+    from .models import Scan, ScanHost, Port, ServiceFingerprint
+    from .fingerprint import FingerprintEngine
+
+    scan = Scan.objects.get(pk=scan_id)
+    scan.phase = Scan.Phase.FINGERPRINT
+    scan.save(update_fields=['phase'])
+    _set_progress(scan_id, 'fingerprint', 0)
+
+    engine = FingerprintEngine()
+
+    scan_hosts = list(
+        ScanHost.objects.filter(scan=scan, is_up=True).select_related('host')
+    )
+    total_hosts = len(scan_hosts)
+    total_fingerprints = 0
+
+    for idx, sh in enumerate(scan_hosts):
+        ip = str(sh.host.ip_address)
+        ports = list(
+            Port.objects.filter(scan_host=sh, state='open')
+            .values('id', 'port_number', 'protocol', 'nmap_service')
+        )
+
+        for p in ports:
+            try:
+                fp = asyncio.run(engine.fingerprint_port(
+                    ip, p['port_number'], nmap_hint=p['nmap_service']
+                ))
+            except Exception as exc:
+                logger.debug("Fingerprint probe error on %s:%d — %s", ip, p['port_number'], exc)
+                continue
+
+            if fp is None:
+                continue
+
+            ServiceFingerprint.objects.update_or_create(
+                port_id=p['id'],
+                defaults={
+                    'service_name': fp.service_name,
+                    'service_version': fp.service_version,
+                    'confidence': fp.confidence,
+                    'probe_type': fp.probe_type,
+                    'raw_response': fp.raw_response[:2048] if fp.raw_response else '',
+                    'cpe_string': fp.cpe_string,
+                },
+            )
+            total_fingerprints += 1
+
+        if total_hosts:
+            pct = int(((idx + 1) / total_hosts) * 100)
+            _set_progress(scan_id, 'fingerprint', pct)
+
+    scan.status = Scan.Status.COMPLETED
+    scan.completed_at = timezone.now()
+    scan.save(update_fields=['status', 'completed_at'])
+
+    logger.info("Scan %s fingerprint done — %d services identified", scan_id, total_fingerprints)
+    return {'fingerprints': total_fingerprints}
+
 @shared_task
 def sync_nvd_cves() -> dict[str, int]:
     """Pull latest CVE data from NVD. Implemented in Phase 3."""
