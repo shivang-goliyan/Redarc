@@ -265,15 +265,16 @@ class TestTaskPortScan:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_port_scan
-        result = task_port_scan(str(scan.id))
+        with patch('scanner.tasks.task_fingerprint.delay') as mock_chain:
+            result = task_port_scan(str(scan.id))
 
         assert result['ports_found'] == 2
         assert Port.objects.filter(scan_host=scan_host).count() == 2
         assert Port.objects.filter(port_number=22, nmap_service='ssh').exists()
 
         scan.refresh_from_db()
-        assert scan.status == Scan.Status.COMPLETED
         assert scan.port_count == 2
+        mock_chain.assert_called_once_with(str(scan.id))
 
     @patch('scanner.nmap_wrapper.nmap.PortScanner')
     def test_no_hosts(self, mock_cls, scan_target, scan):
@@ -297,14 +298,12 @@ class TestTaskPortScan:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_port_scan
-        result = task_port_scan(str(scan.id))
+        with patch('scanner.tasks.task_fingerprint.delay'):
+            result = task_port_scan(str(scan.id))
 
         assert result['ports_found'] == 0
         scan_host.refresh_from_db()
         assert scan_host.is_up is False
-
-        scan.refresh_from_db()
-        assert scan.status == Scan.Status.COMPLETED
 
     @patch('scanner.nmap_wrapper.nmap.PortScanner')
     def test_updates_existing_port(self, mock_cls, scan_target, scan, host, scan_host, port):

@@ -107,11 +107,12 @@ def task_port_scan(self, scan_id: str) -> dict:
         _set_progress(scan_id, 'port_scan', pct)
 
     scan.port_count = total_ports
-    scan.status = Scan.Status.COMPLETED
-    scan.completed_at = timezone.now()
-    scan.save(update_fields=['port_count', 'status', 'completed_at'])
+    scan.save(update_fields=['port_count'])
 
     logger.info("Scan %s port scan done — %d ports across %d hosts", scan_id, total_ports, total)
+
+    # chain into fingerprinting
+    task_fingerprint.delay(scan_id)
     return {'ports_found': total_ports}
 
 
@@ -178,6 +179,7 @@ def task_fingerprint(self, scan_id: str) -> dict:
 
     logger.info("Scan %s fingerprint done — %d services identified", scan_id, total_fingerprints)
     return {'fingerprints': total_fingerprints}
+
 
 @shared_task
 def sync_nvd_cves() -> dict[str, int]:
