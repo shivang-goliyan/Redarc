@@ -206,3 +206,75 @@ class TestSMTPFingerprint:
         assert result.service_version == '4.97.1'
 
 
+
+
+class TestCPEGeneration:
+    def test_full_cpe(self):
+        engine = _engine()
+        sig = {'service': 'nginx', 'vendor': 'nginx', 'product': 'nginx'}
+        cpe = engine._build_cpe(sig, '1.24.0')
+        assert cpe == 'cpe:2.3:a:nginx:nginx:1.24.0:*:*:*:*:*:*:*'
+
+    def test_cpe_no_version(self):
+        engine = _engine()
+        sig = {'service': 'nginx', 'vendor': 'nginx', 'product': 'nginx'}
+        cpe = engine._build_cpe(sig, None)
+        assert cpe == 'cpe:2.3:a:nginx:nginx:*:*:*:*:*:*:*:*'
+
+    def test_cpe_vendor_override(self):
+        engine = _engine()
+        sig = {'service': 'openssh', 'vendor': 'openbsd', 'product': 'openssh'}
+        cpe = engine._build_cpe(sig, '9.6p1')
+        assert 'openbsd:openssh:9.6p1' in cpe
+
+
+class TestConfidenceScoring:
+    def test_version_match_full_confidence(self):
+        engine = _engine()
+        probe_data = {'headers': {'server': 'nginx/1.24.0'}, 'body': '', 'status': '200'}
+        result = engine._match_signatures('http', probe_data)
+        # base 0.95 * quality 1.0 = 0.95
+        assert result.confidence == pytest.approx(0.95, abs=0.01)
+
+    def test_no_version_reduced(self):
+        engine = _engine()
+        probe_data = {'headers': {'server': 'nginx'}, 'body': '', 'status': '200'}
+        result = engine._match_signatures('http', probe_data)
+        # base 0.95 * quality 0.7 = 0.665
+        assert result.confidence == pytest.approx(0.665, abs=0.01)
+
+    def test_best_match_wins(self):
+        """When multiple probes match, highest confidence wins."""
+        engine = _engine()
+        probe_data = {
+            'headers': {'server': 'nginx/1.24.0'},
+            'body': '<center>nginx/1.24.0</center>',
+            'status': '200',
+        }
+        result = engine._match_signatures('http', probe_data)
+        # header probe (0.95) should beat body probe (0.85)
+        assert result.probe_type == 'http_header'
+        assert result.confidence >= 0.90
+
+
+class TestProtocolGuessing:
+    def test_http_port(self):
+        engine = _engine()
+        assert engine._guess_protocol(80) == 'http'
+        assert engine._guess_protocol(443) == 'http'
+        assert engine._guess_protocol(8080) == 'http'
+
+    def test_ssh_port(self):
+        engine = _engine()
+        assert engine._guess_protocol(22) == 'ssh'
+
+    def test_nmap_hint_overrides(self):
+        engine = _engine()
+        assert engine._guess_protocol(9999, nmap_hint='http') == 'http'
+        assert engine._guess_protocol(2222, nmap_hint='ssh') == 'ssh'
+
+    def test_unknown_port(self):
+        engine = _engine()
+        assert engine._guess_protocol(31337) == 'unknown'
+
+
