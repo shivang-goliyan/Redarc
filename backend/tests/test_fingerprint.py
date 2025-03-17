@@ -125,3 +125,84 @@ class TestHTTPFingerprint:
         assert result is None
 
 
+
+
+class TestSSHFingerprint:
+    def test_openssh_banner(self):
+        engine = _engine()
+        banner = b'SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13\r\n'
+        result = engine._match_signatures('ssh', banner)
+        assert result is not None
+        assert result.service_name == 'openssh'
+        assert result.service_version == '9.6p1'
+        assert result.confidence == pytest.approx(0.95, abs=0.01)
+
+    def test_openssh_minimal(self):
+        engine = _engine()
+        banner = b'SSH-2.0-OpenSSH_8.9\r\n'
+        result = engine._match_signatures('ssh', banner)
+        assert result is not None
+        assert result.service_version == '8.9'
+
+    def test_dropbear_no_match(self):
+        engine = _engine()
+        banner = b'SSH-2.0-dropbear_2022.83\r\n'
+        result = engine._match_signatures('ssh', banner)
+        # should still get a low-confidence SSH match from protocol-only probe
+        if result is not None:
+            assert result.confidence < 0.6
+
+
+class TestMySQLFingerprint:
+    def test_mysql_greeting(self):
+        engine = _engine()
+        # simulated greeting containing version string
+        greeting = b'\x4a\x00\x00\x00\x0a8.0.36\x00' + b'\x00' * 40 + b'mysql_native_password\x00'
+        result = engine._match_signatures('mysql', greeting)
+        assert result is not None
+        assert result.service_name == 'mysql'
+
+    def test_mariadb_variant(self):
+        engine = _engine()
+        greeting = b'\x4a\x00\x00\x00\x0a11.3.2-MariaDB\x00' + b'\x00' * 20
+        result = engine._match_signatures('mysql', greeting)
+        assert result is not None
+        assert result.service_version == '11.3.2'
+
+
+class TestRedisFingerprint:
+    def test_redis_info(self):
+        engine = _engine()
+        info_resp = b'$1234\r\nredis_version:7.2.4\r\nredis_mode:standalone\r\n'
+        result = engine._match_signatures('redis', info_resp)
+        assert result is not None
+        assert result.service_name == 'redis'
+        assert result.service_version == '7.2.4'
+        assert result.confidence == pytest.approx(0.95, abs=0.01)
+
+    def test_redis_noauth(self):
+        engine = _engine()
+        resp = b'-NOAUTH Authentication required.\r\n'
+        result = engine._match_signatures('redis', resp)
+        assert result is not None
+        assert result.service_name == 'redis'
+        assert result.confidence < 0.80
+
+
+class TestSMTPFingerprint:
+    def test_postfix_banner(self):
+        engine = _engine()
+        banner = b'220 mail.example.com ESMTP Postfix (Ubuntu)\r\n250-PIPELINING\r\n'
+        result = engine._match_signatures('smtp', banner)
+        assert result is not None
+        assert result.service_name == 'postfix'
+
+    def test_exim_banner(self):
+        engine = _engine()
+        banner = b'220 mail.example.com ESMTP Exim 4.97.1 Tue, 01 Jan 2025\r\n'
+        result = engine._match_signatures('smtp', banner)
+        assert result is not None
+        assert result.service_name == 'exim'
+        assert result.service_version == '4.97.1'
+
+
