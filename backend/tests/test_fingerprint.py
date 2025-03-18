@@ -278,3 +278,142 @@ class TestProtocolGuessing:
         assert engine._guess_protocol(31337) == 'unknown'
 
 
+
+
+class TestProbeTimeout:
+    def test_connection_refused(self):
+        engine = _engine()
+        result = asyncio.run(engine.fingerprint_port('127.0.0.1', 1))
+        # should return None, not raise
+        assert result is None
+
+    def test_unknown_protocol_returns_none(self):
+        engine = _engine()
+        result = asyncio.run(engine.fingerprint_port('127.0.0.1', 31337))
+        assert result is None
+
+
+class TestFingerprintPort:
+    @patch.object(FingerprintEngine, '_run_probe', new_callable=AsyncMock)
+    def test_returns_match(self, mock_probe):
+        mock_probe.return_value = {
+            'headers': {'server': 'nginx/1.24.0'},
+            'body': '',
+            'status': '200',
+        }
+        engine = _engine()
+        result = asyncio.run(engine.fingerprint_port('10.0.0.1', 80))
+        assert result is not None
+        assert result.service_name == 'nginx'
+
+    @patch.object(FingerprintEngine, '_run_probe', new_callable=AsyncMock)
+    def test_no_probe_data(self, mock_probe):
+        mock_probe.return_value = None
+        engine = _engine()
+        result = asyncio.run(engine.fingerprint_port('10.0.0.1', 80))
+        assert result is None
+
+
+class TestFingerprintHost:
+    @patch.object(FingerprintEngine, '_run_probe', new_callable=AsyncMock)
+    def test_concurrent_probes(self, mock_probe):
+        async def side_effect(host, port, protocol):
+            if port == 80:
+                return {'headers': {'server': 'nginx/1.24.0'}, 'body': '', 'status': '200'}
+            if port == 22:
+                return b'SSH-2.0-OpenSSH_9.6p1\r\n'
+            return None
+
+        mock_probe.side_effect = side_effect
+        engine = _engine()
+
+        ports = [
+            {'port': 80, 'protocol': 'tcp', 'nmap_service': 'http'},
+            {'port': 22, 'protocol': 'tcp', 'nmap_service': 'ssh'},
+            {'port': 31337, 'protocol': 'tcp', 'nmap_service': None},
+        ]
+        results = asyncio.run(engine.fingerprint_host('10.0.0.1', ports))
+
+        assert len(results) == 2
+        # sorted by confidence descending
+        assert results[0].confidence >= results[1].confidence
+
+    @patch.object(FingerprintEngine, '_run_probe', new_callable=AsyncMock)
+    def test_handles_exceptions(self, mock_probe):
+        mock_probe.side_effect = ConnectionRefusedError("nope")
+        engine = _engine()
+        ports = [{'port': 80, 'protocol': 'tcp', 'nmap_service': 'http'}]
+        results = asyncio.run(engine.fingerprint_host('10.0.0.1', ports))
+        assert results == []
+
+
+@pytest.mark.django_db
+class TestTaskFingerprint:
+    @patch.object(FingerprintEngine, 'fingerprint_port', new_callable=AsyncMock)
+    def test_creates_fingerprints(self, mock_fp, scan_target, scan, host, scan_host, port):
+        scan.status = Scan.Status.RUNNING
+        scan.phase = Scan.Phase.PORT_SCAN
+        scan.save()
+
+        mock_fp.return_value = FingerprintResult(
+            service_name='nginx',
+            service_version='1.24.0',
+            confidence=0.95,
+            probe_type='http_header',
+            raw_response='HTTP 200\nserver: nginx/1.24.0',
+            cpe_string='cpe:2.3:a:nginx:nginx:1.24.0:*:*:*:*:*:*:*',
+        )
+
+        from scanner.tasks import task_fingerprint
+        result = task_fingerprint(str(scan.id))
+
+        assert result['fingerprints'] == 1
+        fp = ServiceFingerprint.objects.get(port=port)
+        assert fp.service_name == 'nginx'
+        assert fp.service_version == '1.24.0'
+        assert fp.confidence == pytest.approx(0.95)
+
+        scan.refresh_from_db()
+        assert scan.status == Scan.Status.COMPLETED
+        assert scan.phase == Scan.Phase.FINGERPRINT
+
+    def test_no_open_ports(self, scan_target, scan, host, scan_host):
+        """Closed ports get skipped."""
+        scan.status = Scan.Status.RUNNING
+        scan.save()
+
+        Port.objects.create(scan_host=scan_host, port_number=80, protocol='tcp', state='filtered')
+
+        from scanner.tasks import task_fingerprint
+        result = task_fingerprint(str(scan.id))
+
+        assert result['fingerprints'] == 0
+        assert ServiceFingerprint.objects.count() == 0
+
+    @patch.object(FingerprintEngine, 'fingerprint_port', new_callable=AsyncMock)
+    def test_probe_failure_continues(self, mock_fp, scan_target, scan, host, scan_host):
+        scan.status = Scan.Status.RUNNING
+        scan.save()
+
+        Port.objects.create(scan_host=scan_host, port_number=80, protocol='tcp', state='open')
+        Port.objects.create(scan_host=scan_host, port_number=22, protocol='tcp', state='open')
+
+        async def flaky_fp(host, port_num, **kwargs):
+            if port_num == 80:
+                raise ConnectionRefusedError("down")
+            return FingerprintResult(
+                service_name='openssh',
+                service_version='9.6p1',
+                confidence=0.95,
+                probe_type='banner',
+                raw_response='SSH-2.0-OpenSSH_9.6p1',
+                cpe_string='cpe:2.3:a:openbsd:openssh:9.6p1:*:*:*:*:*:*:*',
+            )
+        mock_fp.side_effect = flaky_fp
+
+        from scanner.tasks import task_fingerprint
+        result = task_fingerprint(str(scan.id))
+
+        assert result['fingerprints'] == 1
+        assert ServiceFingerprint.objects.count() == 1
+
