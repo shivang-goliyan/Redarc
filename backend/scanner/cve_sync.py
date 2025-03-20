@@ -62,3 +62,72 @@ class NVDSyncClient:
             resp.raise_for_status()
 
         raise NVDSyncError(f"NVD API request failed after {max_retries} retries")
+
+    def _parse_cve(self, nvd_entry: dict) -> dict | None:
+        """Pull out the fields we actually store from an NVD vulnerability object."""
+        cve = nvd_entry.get('cve', {})
+        cve_id = cve.get('id')
+        if not cve_id:
+            return None
+
+        # english description
+        descriptions = cve.get('descriptions', [])
+        desc = ''
+        for d in descriptions:
+            if d.get('lang') == 'en':
+                desc = d.get('value', '')
+                break
+
+        # CVSS v3.1 first, fall back to v3.0
+        cvss_score = None
+        cvss_vector = None
+        severity = None
+        metrics = cve.get('metrics', {})
+        for metric_key in ('cvssMetricV31', 'cvssMetricV30'):
+            entries = metrics.get(metric_key, [])
+            if entries:
+                cvss_data = entries[0].get('cvssData', {})
+                cvss_score = cvss_data.get('baseScore')
+                cvss_vector = cvss_data.get('vectorString')
+                severity = cvss_data.get('baseSeverity')
+                break
+
+        # CPE match criteria from configurations
+        cpe_matches = []
+        for config in cve.get('configurations', []):
+            for node in config.get('nodes', []):
+                self._extract_cpe_matches(node, cpe_matches)
+
+        published = cve.get('published')
+        last_modified = cve.get('lastModified')
+
+        return {
+            'id': cve_id,
+            'description': desc[:4096],
+            'cvss_v3_score': cvss_score,
+            'cvss_v3_vector': cvss_vector,
+            'severity': severity,
+            'cpe_matches': cpe_matches,
+            'published_at': self._parse_nvd_date(published),
+            'last_modified': self._parse_nvd_date(last_modified),
+        }
+
+    def _extract_cpe_matches(self, node: dict, out: list[dict]) -> None:
+        for match in node.get('cpeMatch', []):
+            if not match.get('vulnerable', False):
+                continue
+            entry: dict = {'criteria': match['criteria']}
+            for key in ('versionStartIncluding', 'versionStartExcluding',
+                        'versionEndIncluding', 'versionEndExcluding'):
+                if key in match:
+                    entry[key] = match[key]
+            out.append(entry)
+
+    @staticmethod
+    def _parse_nvd_date(raw: str | None) -> datetime | None:
+        if not raw:
+            return None
+        dt = parse_datetime(raw)
+        if dt and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=tz.utc)
+        return dt
