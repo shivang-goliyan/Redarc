@@ -131,3 +131,37 @@ class NVDSyncClient:
         if dt and dt.tzinfo is None:
             dt = dt.replace(tzinfo=tz.utc)
         return dt
+
+    def _save_batch(self, parsed: list[dict]) -> int:
+        """Upsert a batch of parsed CVE dicts."""
+        from django.utils import timezone as djtz
+
+        now = djtz.now()
+        objs = []
+        for data in parsed:
+            objs.append(CVE(
+                id=data['id'],
+                description=data['description'],
+                cvss_v3_score=data['cvss_v3_score'],
+                cvss_v3_vector=data['cvss_v3_vector'],
+                severity=data['severity'],
+                cpe_matches=data['cpe_matches'],
+                published_at=data['published_at'],
+                last_modified=data['last_modified'],
+                synced_at=now,
+            ))
+
+        if not objs:
+            return 0
+
+        CVE.objects.bulk_create(
+            objs,
+            update_conflicts=True,
+            unique_fields=['id'],
+            update_fields=[
+                'description', 'cvss_v3_score', 'cvss_v3_vector',
+                'severity', 'cpe_matches', 'published_at',
+                'last_modified', 'synced_at',
+            ],
+        )
+        return len(objs)
