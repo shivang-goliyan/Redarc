@@ -165,3 +165,77 @@ class NVDSyncClient:
             ],
         )
         return len(objs)
+
+    async def sync_full(self) -> int:
+        """Paginated full sync of all CVEs from NVD API 2.0."""
+        headers: dict[str, str] = {}
+        if self.api_key:
+            headers['apiKey'] = self.api_key
+
+        total_synced = 0
+        start_index = 0
+
+        async with httpx.AsyncClient(headers=headers, timeout=60.0) as client:
+            while True:
+                params = {
+                    'startIndex': start_index,
+                    'resultsPerPage': PAGE_SIZE,
+                }
+                data = await self._fetch_page(client, params)
+                total_results = data.get('totalResults', 0)
+                vulns = data.get('vulnerabilities', [])
+
+                if not vulns:
+                    break
+
+                parsed = [p for v in vulns if (p := self._parse_cve(v))]
+                saved = self._save_batch(parsed)
+                total_synced += saved
+                start_index += len(vulns)
+
+                if total_synced % 10_000 < PAGE_SIZE:
+                    logger.info("NVD full sync: %d / %d CVEs", total_synced, total_results)
+
+                if start_index >= total_results:
+                    break
+
+        logger.info("NVD full sync done — %d CVEs total", total_synced)
+        return total_synced
+
+    async def sync_incremental(self, since: datetime) -> int:
+        """Sync CVEs modified since `since`."""
+        headers: dict[str, str] = {}
+        if self.api_key:
+            headers['apiKey'] = self.api_key
+
+        since_str = since.strftime('%Y-%m-%dT%H:%M:%S.000')
+        now_str = datetime.now(tz.utc).strftime('%Y-%m-%dT%H:%M:%S.000')
+
+        total_synced = 0
+        start_index = 0
+
+        async with httpx.AsyncClient(headers=headers, timeout=60.0) as client:
+            while True:
+                params = {
+                    'startIndex': start_index,
+                    'resultsPerPage': PAGE_SIZE,
+                    'lastModStartDate': since_str,
+                    'lastModEndDate': now_str,
+                }
+                data = await self._fetch_page(client, params)
+                total_results = data.get('totalResults', 0)
+                vulns = data.get('vulnerabilities', [])
+
+                if not vulns:
+                    break
+
+                parsed = [p for v in vulns if (p := self._parse_cve(v))]
+                saved = self._save_batch(parsed)
+                total_synced += saved
+                start_index += len(vulns)
+
+                if start_index >= total_results:
+                    break
+
+        logger.info("NVD incremental sync: %d CVEs since %s", total_synced, since_str)
+        return total_synced
