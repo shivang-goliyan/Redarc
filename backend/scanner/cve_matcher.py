@@ -60,3 +60,40 @@ def _compare_versions(a: str, b: str) -> int:
     if len(pa) != len(pb):
         return -1 if len(pa) < len(pb) else 1
     return 0
+
+
+def _version_in_range(version: str, match_entry: dict) -> bool:
+    """Check if version falls within the range described by a CPE match entry."""
+    criteria = match_entry.get('criteria', '')
+    cpe_parts = criteria.split(':')
+    cpe_version = cpe_parts[5] if len(cpe_parts) > 5 else '*'
+
+    has_range = any(
+        k in match_entry for k in (
+            'versionStartIncluding', 'versionStartExcluding',
+            'versionEndIncluding', 'versionEndExcluding',
+        )
+    )
+
+    if cpe_version not in ('*', '-', ''):
+        if not has_range:
+            return _compare_versions(version, cpe_version) == 0
+    elif not has_range:
+        # wildcard, no range constraints → all versions affected
+        return True
+
+    start_inc = match_entry.get('versionStartIncluding')
+    start_exc = match_entry.get('versionStartExcluding')
+    end_inc = match_entry.get('versionEndIncluding')
+    end_exc = match_entry.get('versionEndExcluding')
+
+    if start_inc and _compare_versions(version, start_inc) < 0:
+        return False
+    if start_exc and _compare_versions(version, start_exc) <= 0:
+        return False
+    if end_inc and _compare_versions(version, end_inc) > 0:
+        return False
+    if end_exc and _compare_versions(version, end_exc) >= 0:
+        return False
+
+    return True
