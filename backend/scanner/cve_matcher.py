@@ -97,3 +97,68 @@ def _version_in_range(version: str, match_entry: dict) -> bool:
         return False
 
     return True
+
+
+def match_fingerprint_to_cves(fingerprint: ServiceFingerprint) -> list[CVEMatch]:
+    """Find CVEs matching a fingerprint's CPE string."""
+    parsed = parse_cpe(fingerprint.cpe_string)
+    if not parsed:
+        return []
+
+    vendor, product, version = parsed
+    if version in ('*', '-', ''):
+        return []
+
+    prefix = f'cpe:2.3:a:{vendor}:{product}:'
+
+    candidates = CVE.objects.annotate(
+        _cpe_text=Cast('cpe_matches', TextField()),
+    ).filter(_cpe_text__contains=prefix)
+
+    matches: list[CVEMatch] = []
+
+    for cve in candidates:
+        best_conf = 0.0
+        hit = False
+
+        for entry in cve.cpe_matches:
+            crit = entry.get('criteria', '')
+            if not crit.startswith(prefix):
+                continue
+
+            if not _version_in_range(version, entry):
+                continue
+
+            hit = True
+            crit_parts = crit.split(':')
+            crit_ver = crit_parts[5] if len(crit_parts) > 5 else '*'
+
+            if crit_ver == version:
+                best_conf = max(best_conf, 1.0)
+            elif crit_ver in ('*', '-', ''):
+                best_conf = max(best_conf, 0.85)
+            else:
+                best_conf = max(best_conf, 0.7)
+
+        if hit:
+            matches.append(CVEMatch(cve=cve, confidence=best_conf))
+
+    matches.sort(key=lambda m: (m.cve.cvss_v3_score or 0), reverse=True)
+    return matches
+
+
+def create_host_cve_records(fingerprint: ServiceFingerprint) -> int:
+    """Run CVE matching for a fingerprint and create HostCVE records."""
+    matches = match_fingerprint_to_cves(fingerprint)
+    created = 0
+
+    for m in matches:
+        _, was_created = HostCVE.objects.update_or_create(
+            fingerprint=fingerprint,
+            cve=m.cve,
+            defaults={'match_confidence': m.confidence},
+        )
+        if was_created:
+            created += 1
+
+    return created
