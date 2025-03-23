@@ -173,19 +173,71 @@ def task_fingerprint(self, scan_id: str) -> dict:
             pct = int(((idx + 1) / total_hosts) * 100)
             _set_progress(scan_id, 'fingerprint', pct)
 
+    logger.info("Scan %s fingerprint done — %d services identified", scan_id, total_fingerprints)
+
+    task_cve_lookup.delay(scan_id)
+    return {'fingerprints': total_fingerprints}
+
+
+@shared_task(bind=True, max_retries=0)
+def task_cve_lookup(self, scan_id: str) -> dict:
+    """Match fingerprints to CVEs for all hosts in a scan."""
+    from django.utils import timezone
+    from .models import Scan, ScanHost, ServiceFingerprint
+    from .cve_matcher import create_host_cve_records
+
+    scan = Scan.objects.get(pk=scan_id)
+    scan.phase = Scan.Phase.CVE_LOOKUP
+    scan.save(update_fields=['phase'])
+    _set_progress(scan_id, 'cve_lookup', 0)
+
+    scan_hosts = list(
+        ScanHost.objects.filter(scan=scan, is_up=True).select_related('host')
+    )
+    total_hosts = len(scan_hosts)
+    total_matches = 0
+
+    for idx, sh in enumerate(scan_hosts):
+        fingerprints = ServiceFingerprint.objects.filter(
+            port__scan_host=sh,
+            cpe_string__isnull=False,
+        ).exclude(cpe_string='')
+
+        for fp in fingerprints:
+            try:
+                total_matches += create_host_cve_records(fp)
+            except Exception as exc:
+                logger.warning("CVE lookup failed for fingerprint %s: %s", fp.id, exc)
+
+        if total_hosts:
+            pct = int(((idx + 1) / total_hosts) * 100)
+            _set_progress(scan_id, 'cve_lookup', pct)
+
     scan.status = Scan.Status.COMPLETED
     scan.completed_at = timezone.now()
     scan.save(update_fields=['status', 'completed_at'])
 
-    logger.info("Scan %s fingerprint done — %d services identified", scan_id, total_fingerprints)
-    return {'fingerprints': total_fingerprints}
+    logger.info("Scan %s CVE lookup done — %d matches", scan_id, total_matches)
+    return {'cve_matches': total_matches}
 
 
 @shared_task
 def sync_nvd_cves() -> dict[str, int]:
-    """Pull latest CVE data from NVD. Implemented in Phase 3."""
-    logger.info("NVD sync not yet implemented")
-    return {'synced': 0}
+    """Daily NVD sync — incremental if we have existing data, full otherwise."""
+    import asyncio
+    from .models import CVE
+    from .cve_sync import NVDSyncClient
+
+    client = NVDSyncClient()
+
+    latest = CVE.objects.order_by('-last_modified').values_list('last_modified', flat=True).first()
+
+    if latest:
+        count = asyncio.run(client.sync_incremental(latest))
+    else:
+        count = asyncio.run(client.sync_full())
+
+    return {'synced': count}
 
 
 @shared_task
