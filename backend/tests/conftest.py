@@ -97,7 +97,7 @@ def fingerprint(port):
         service_version='1.24.0',
         confidence=0.95,
         probe_type='banner',
-        cpe_string='cpe:/a:nginx:nginx:1.24.0',
+        cpe_string='cpe:2.3:a:nginx:nginx:1.24.0:*:*:*:*:*:*:*',
     )
 
 
@@ -110,7 +110,10 @@ def cve():
         severity='HIGH',
         exploit_available=True,
         patch_available=True,
-        cpe_matches=['cpe:/a:nginx:nginx'],
+        cpe_matches=[{
+            'criteria': 'cpe:2.3:a:nginx:nginx:*:*:*:*:*:*:*:*',
+            'versionEndExcluding': '1.25.3',
+        }],
         published_at=timezone.now(),
     )
 

@@ -349,8 +349,9 @@ class TestFingerprintHost:
 
 @pytest.mark.django_db
 class TestTaskFingerprint:
+    @patch('scanner.tasks.task_cve_lookup')
     @patch.object(FingerprintEngine, 'fingerprint_port', new_callable=AsyncMock)
-    def test_creates_fingerprints(self, mock_fp, scan_target, scan, host, scan_host, port):
+    def test_creates_fingerprints(self, mock_fp, mock_cve_task, scan_target, scan, host, scan_host, port):
         scan.status = Scan.Status.RUNNING
         scan.phase = Scan.Phase.PORT_SCAN
         scan.save()
@@ -374,8 +375,8 @@ class TestTaskFingerprint:
         assert fp.confidence == pytest.approx(0.95)
 
         scan.refresh_from_db()
-        assert scan.status == Scan.Status.COMPLETED
         assert scan.phase == Scan.Phase.FINGERPRINT
+        mock_cve_task.delay.assert_called_once_with(str(scan.id))
 
     def test_no_open_ports(self, scan_target, scan, host, scan_host):
         """Closed ports get skipped."""
