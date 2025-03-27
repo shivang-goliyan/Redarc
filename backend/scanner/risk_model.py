@@ -80,3 +80,20 @@ class BayesianRiskModel:
             return 'unknown'
         name = service_name.lower().strip()
         return SERVICE_CLASSIFICATION.get(name, 'unknown')
+
+    def _calc_exploitability(self, cves: list, exposure: str) -> float:
+        """P(exploitable) based on CVE severity, exploit availability, and exposure."""
+        if not cves:
+            return 0.1
+
+        worst = max(cves, key=lambda c: c.cvss_v3_score or 0)
+        base = (worst.cvss_v3_score or 5.0) / 10.0
+
+        if worst.exploit_available:
+            base = min(base * 1.5, 1.0)
+        if worst.patch_available:
+            base *= 0.7
+
+        base *= EXPOSURE_FACTOR.get(exposure, 0.75)
+
+        return _clamp(base, 0.0, 1.0)
