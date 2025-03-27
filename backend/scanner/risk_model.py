@@ -58,3 +58,25 @@ EXPOSURE_FACTOR: dict[str, float] = {
     'internal': 0.5,
     'unknown': 0.75,
 }
+
+
+class BayesianRiskModel:
+    """Calculates composite risk scores using a P(exploit) \u00d7 P(impact) framework
+    with Bayesian updating from prior scan history."""
+
+    SERVICE_WEIGHTS: dict[str, float] = {
+        'database': 0.9,
+        'web_app': 0.7,
+        'cache': 0.6,
+        'mail': 0.5,
+        'monitoring': 0.5,
+        'static': 0.3,
+        'ssh': 0.4,
+        'unknown': 0.5,
+    }
+
+    def _classify_service(self, service_name: str) -> str:
+        if not service_name:
+            return 'unknown'
+        name = service_name.lower().strip()
+        return SERVICE_CLASSIFICATION.get(name, 'unknown')
