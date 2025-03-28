@@ -97,3 +97,14 @@ class BayesianRiskModel:
         base *= EXPOSURE_FACTOR.get(exposure, 0.75)
 
         return _clamp(base, 0.0, 1.0)
+
+    def _calc_impact(self, fingerprints: list, data_sensitivity: float) -> float:
+        if not fingerprints:
+            return 0.3
+
+        max_weight = max(
+            self.SERVICE_WEIGHTS.get(self._classify_service(fp.service_name), 0.5)
+            for fp in fingerprints
+        )
+
+        return _clamp(max_weight * data_sensitivity * 1.5, 0.0, 1.0)
