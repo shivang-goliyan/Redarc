@@ -108,3 +108,7 @@ class BayesianRiskModel:
         )
 
         return _clamp(max_weight * data_sensitivity * 1.5, 0.0, 1.0)
+
+    def _bayesian_update(self, new_evidence: float, prior: float, weight: float = 0.7) -> float:
+        """Weighted combination \u2014 70% new evidence, 30% prior belief."""
+        return (weight * new_evidence) + ((1 - weight) * prior)
