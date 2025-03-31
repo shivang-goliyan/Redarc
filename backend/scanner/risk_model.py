@@ -112,3 +112,25 @@ class BayesianRiskModel:
     def _bayesian_update(self, new_evidence: float, prior: float, weight: float = 0.7) -> float:
         """Weighted combination \u2014 70% new evidence, 30% prior belief."""
         return (weight * new_evidence) + ((1 - weight) * prior)
+
+    def _build_factor_breakdown(
+        self,
+        worst_cve,
+        exposure: str,
+        service_category: str,
+        service_weight: float,
+        data_sensitivity: float,
+        prior_score: Optional[float],
+        posterior_score: float,
+    ) -> dict:
+        return {
+            'cvss_base': worst_cve.cvss_v3_score if worst_cve else None,
+            'exploit_available': worst_cve.exploit_available if worst_cve else False,
+            'patch_available': worst_cve.patch_available if worst_cve else False,
+            'exposure_multiplier': EXPOSURE_FACTOR.get(exposure, 0.75),
+            'service_type': service_category,
+            'service_weight': service_weight,
+            'data_sensitivity': data_sensitivity,
+            'bayesian_prior': prior_score,
+            'bayesian_posterior': posterior_score,
+        }
