@@ -81,6 +81,55 @@ class BayesianRiskModel:
         name = service_name.lower().strip()
         return SERVICE_CLASSIFICATION.get(name, 'unknown')
 
+    def calculate_risk(
+        self,
+        host,
+        fingerprints: list,
+        cves: list,
+        prior: Optional[object] = None,
+    ) -> RiskAssessment:
+        p_exploit = self._calc_exploitability(cves, host.exposure)
+        p_impact = self._calc_impact(fingerprints, host.data_sensitivity)
+        raw_score = p_exploit * p_impact * 100
+
+        if prior is not None:
+            score = self._bayesian_update(raw_score, prior.score)
+        else:
+            score = raw_score
+
+        score = _clamp(score, 0, 100)
+
+        # Build the factor breakdown
+        worst_cve = max(cves, key=lambda c: c.cvss_v3_score or 0) if cves else None
+        service_category = 'unknown'
+        service_weight = self.SERVICE_WEIGHTS['unknown']
+        if fingerprints:
+            categories = [
+                (self._classify_service(fp.service_name), fp)
+                for fp in fingerprints
+            ]
+            best = max(categories, key=lambda x: self.SERVICE_WEIGHTS.get(x[0], 0.5))
+            service_category = best[0]
+            service_weight = self.SERVICE_WEIGHTS.get(service_category, 0.5)
+
+        factors = self._build_factor_breakdown(
+            worst_cve=worst_cve,
+            exposure=host.exposure,
+            service_category=service_category,
+            service_weight=service_weight,
+            data_sensitivity=host.data_sensitivity,
+            prior_score=prior.score if prior else None,
+            posterior_score=score,
+        )
+
+        return RiskAssessment(
+            score=score,
+            p_exploitable=p_exploit,
+            p_impact=p_impact,
+            factors=factors,
+            prior_score=prior.score if prior else None,
+        )
+
     def _calc_exploitability(self, cves: list, exposure: str) -> float:
         """P(exploitable) based on CVE severity, exploit availability, and exposure."""
         if not cves:
