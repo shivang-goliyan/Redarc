@@ -183,3 +183,36 @@ class BayesianRiskModel:
             'bayesian_prior': prior_score,
             'bayesian_posterior': posterior_score,
         }
+
+
+def score_host_for_scan(host, scan) -> RiskAssessment:
+    """Score a single host within a scan context. Gathers fingerprints,
+    CVEs, and prior score, then delegates to BayesianRiskModel."""
+    from .models import ServiceFingerprint, HostCVE, RiskScore, ScanHost
+
+    scan_host = ScanHost.objects.filter(scan=scan, host=host).first()
+    if not scan_host:
+        return RiskAssessment(score=0, p_exploitable=0, p_impact=0, factors={})
+
+    fingerprints = list(
+        ServiceFingerprint.objects.filter(port__scan_host=scan_host)
+    )
+
+    cve_ids = HostCVE.objects.filter(
+        fingerprint__port__scan_host=scan_host,
+    ).values_list('cve_id', flat=True)
+
+    from .models import CVE
+    cves = list(CVE.objects.filter(pk__in=cve_ids))
+
+    # Get most recent prior score for this host (from any earlier scan)
+    prior = (
+        RiskScore.objects
+        .filter(host=host)
+        .exclude(scan=scan)
+        .order_by('-scored_at')
+        .first()
+    )
+
+    model = BayesianRiskModel()
+    return model.calculate_risk(host, fingerprints, cves, prior)
