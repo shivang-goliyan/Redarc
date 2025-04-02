@@ -213,10 +213,6 @@ def task_cve_lookup(self, scan_id: str) -> dict:
             pct = int(((idx + 1) / total_hosts) * 100)
             _set_progress(scan_id, 'cve_lookup', pct)
 
-    scan.status = Scan.Status.COMPLETED
-    scan.completed_at = timezone.now()
-    scan.save(update_fields=['status', 'completed_at'])
-
     logger.info("Scan %s CVE lookup done — %d matches", scan_id, total_matches)
     return {'cve_matches': total_matches}
 
