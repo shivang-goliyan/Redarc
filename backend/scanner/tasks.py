@@ -221,6 +221,54 @@ def task_cve_lookup(self, scan_id: str) -> dict:
     return {'cve_matches': total_matches}
 
 
+
+@shared_task(bind=True, max_retries=0)
+def task_risk_score(self, scan_id: str) -> dict:
+    """Calculate Bayesian risk scores for every host in a scan."""
+    from django.utils import timezone
+    from .models import Scan, ScanHost, RiskScore
+    from .risk_model import score_host_for_scan
+
+    scan = Scan.objects.get(pk=scan_id)
+    scan.phase = Scan.Phase.RISK_SCORING
+    scan.save(update_fields=['phase'])
+    _set_progress(scan_id, 'risk_scoring', 0)
+
+    scan_hosts = list(
+        ScanHost.objects.filter(scan=scan, is_up=True).select_related('host')
+    )
+    total = len(scan_hosts)
+    scored = 0
+
+    for idx, sh in enumerate(scan_hosts):
+        try:
+            assessment = score_host_for_scan(sh.host, scan)
+            RiskScore.objects.create(
+                host=sh.host,
+                scan=scan,
+                score=assessment.score,
+                p_exploitable=assessment.p_exploitable,
+                p_impact=assessment.p_impact,
+                factors=assessment.factors,
+                prior_score=assessment.prior_score,
+                scored_at=timezone.now(),
+            )
+            scored += 1
+        except Exception as exc:
+            logger.warning("Risk scoring failed for host %s: %s", sh.host.ip_address, exc)
+
+        if total:
+            pct = int(((idx + 1) / total) * 100)
+            _set_progress(scan_id, 'risk_scoring', pct)
+
+    scan.status = Scan.Status.COMPLETED
+    scan.completed_at = timezone.now()
+    scan.save(update_fields=['status', 'completed_at'])
+
+    logger.info("Scan %s risk scoring done \u2014 %d hosts scored", scan_id, scored)
+    return {'hosts_scored': scored}
+
+
 @shared_task
 def sync_nvd_cves() -> dict[str, int]:
     """Daily NVD sync — incremental if we have existing data, full otherwise."""
