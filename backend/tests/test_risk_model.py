@@ -32,3 +32,14 @@ class FakePrior:
 @pytest.fixture
 def model():
     return BayesianRiskModel()
+
+
+class TestClamp:
+    def test_clamp_within_range(self):
+        assert _clamp(0.5, 0.0, 1.0) == 0.5
+
+    def test_clamp_above(self):
+        assert _clamp(1.5, 0.0, 1.0) == 1.0
+
+    def test_clamp_below(self):
+        assert _clamp(-0.3, 0.0, 1.0) == 0.0
