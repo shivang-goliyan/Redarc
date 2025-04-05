@@ -43,3 +43,21 @@ class TestClamp:
 
     def test_clamp_below(self):
         assert _clamp(-0.3, 0.0, 1.0) == 0.0
+
+
+class TestClassifyService:
+    def test_known_services(self, model):
+        assert model._classify_service('nginx') == 'web_app'
+        assert model._classify_service('MySQL') == 'database'
+        assert model._classify_service('Redis') == 'cache'
+        assert model._classify_service('openssh') == 'ssh'
+        assert model._classify_service('postfix') == 'mail'
+        assert model._classify_service('vsftpd') == 'static'
+        assert model._classify_service('prometheus') == 'monitoring'
+
+    def test_unknown_service(self, model):
+        assert model._classify_service('weird-thing') == 'unknown'
+
+    def test_empty_service(self, model):
+        assert model._classify_service('') == 'unknown'
+        assert model._classify_service(None) == 'unknown'
