@@ -61,3 +61,28 @@ class TestClassifyService:
     def test_empty_service(self, model):
         assert model._classify_service('') == 'unknown'
         assert model._classify_service(None) == 'unknown'
+
+
+class TestHighRiskHost:
+    def test_internet_unpatched_with_exploit(self, model):
+        """High-risk scenario"""
+        host = FakeHost(exposure='internet', data_sensitivity=0.8)
+        fps = [FakeFingerprint(service_name='nginx')]
+        cves = [FakeCVE(cvss_v3_score=9.0, exploit_available=True, patch_available=False)]
+
+        result = model.calculate_risk(host, fps, cves, prior=None)
+
+        assert result.score > 70
+        assert result.p_exploitable > 0.8
+
+
+class TestLowRiskHost:
+    def test_internal_no_cves(self, model):
+        """Low-risk scenario"""
+        host = FakeHost(exposure='internal', data_sensitivity=0.3)
+        fps = [FakeFingerprint(service_name='redis')]
+        cves = []
+
+        result = model.calculate_risk(host, fps, cves, prior=None)
+
+        assert result.score < 20
