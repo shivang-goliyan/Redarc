@@ -86,3 +86,31 @@ class TestLowRiskHost:
         result = model.calculate_risk(host, fps, cves, prior=None)
 
         assert result.score < 20
+
+
+class TestPatchedReducesRisk:
+    def test_patch_lowers_score(self, model):
+        host = FakeHost(exposure='internet', data_sensitivity=0.7)
+        fps = [FakeFingerprint(service_name='nginx')]
+
+        unpatched = FakeCVE(cvss_v3_score=8.0, exploit_available=True, patch_available=False)
+        patched = FakeCVE(cvss_v3_score=8.0, exploit_available=True, patch_available=True)
+
+        score_unpatched = model.calculate_risk(host, fps, [unpatched], prior=None).score
+        score_patched = model.calculate_risk(host, fps, [patched], prior=None).score
+
+        assert score_patched < score_unpatched
+
+
+class TestInternalReducesRisk:
+    def test_internal_vs_internet(self, model):
+        fps = [FakeFingerprint(service_name='apache')]
+        cves = [FakeCVE(cvss_v3_score=7.0)]
+
+        internet_host = FakeHost(exposure='internet', data_sensitivity=0.6)
+        internal_host = FakeHost(exposure='internal', data_sensitivity=0.6)
+
+        score_internet = model.calculate_risk(internet_host, fps, cves, prior=None).score
+        score_internal = model.calculate_risk(internal_host, fps, cves, prior=None).score
+
+        assert score_internal < score_internet
