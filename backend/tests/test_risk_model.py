@@ -114,3 +114,36 @@ class TestInternalReducesRisk:
         score_internal = model.calculate_risk(internal_host, fps, cves, prior=None).score
 
         assert score_internal < score_internet
+
+
+class TestBayesianUpdate:
+    def test_converges_over_scans(self, model):
+        """Starting from an outlier prior, scores converge toward the raw value."""
+        host = FakeHost(exposure='internet', data_sensitivity=0.7)
+        fps = [FakeFingerprint(service_name='nginx')]
+        cves = [FakeCVE(cvss_v3_score=7.5, exploit_available=True)]
+
+        # Start with an artificially high prior that differs from raw score
+        r1 = model.calculate_risk(host, fps, cves, prior=FakePrior(score=90.0))
+        r2 = model.calculate_risk(host, fps, cves, prior=FakePrior(score=r1.score))
+        r3 = model.calculate_risk(host, fps, cves, prior=FakePrior(score=r2.score))
+
+        raw = model.calculate_risk(host, fps, cves, prior=None).score
+
+        # Each scan should bring the score closer to the raw equilibrium
+        assert abs(r3.score - raw) < abs(r1.score - raw)
+        # Deltas should shrink
+        delta_12 = abs(r2.score - r1.score)
+        delta_23 = abs(r3.score - r2.score)
+        assert delta_23 < delta_12
+
+    def test_prior_pulls_score(self, model):
+        """A high prior should pull the posterior up from raw score."""
+        host = FakeHost(exposure='internal', data_sensitivity=0.3)
+        fps = [FakeFingerprint(service_name='redis')]
+        cves = []
+
+        raw = model.calculate_risk(host, fps, cves, prior=None)
+        with_prior = model.calculate_risk(host, fps, cves, prior=FakePrior(score=80.0))
+
+        assert with_prior.score > raw.score
