@@ -147,3 +147,31 @@ class TestBayesianUpdate:
         with_prior = model.calculate_risk(host, fps, cves, prior=FakePrior(score=80.0))
 
         assert with_prior.score > raw.score
+
+
+class TestNoCvesBaseline:
+    def test_nonzero_baseline(self, model):
+        """Services but no CVEs \u2014 low but non-zero."""
+        host = FakeHost(exposure='internet', data_sensitivity=0.5)
+        fps = [FakeFingerprint(service_name='nginx')]
+        cves = []
+
+        result = model.calculate_risk(host, fps, cves, prior=None)
+
+        assert 0 < result.score < 15
+        assert result.p_exploitable == 0.1
+
+
+class TestDatabaseHigherThanStatic:
+    def test_service_weight_ordering(self, model):
+        """MySQL should score higher than vsftpd with same CVEs."""
+        cves = [FakeCVE(cvss_v3_score=7.0)]
+        host = FakeHost(exposure='internet', data_sensitivity=0.7)
+
+        mysql_fps = [FakeFingerprint(service_name='mysql')]
+        static_fps = [FakeFingerprint(service_name='vsftpd')]
+
+        mysql_score = model.calculate_risk(host, mysql_fps, cves, prior=None).score
+        static_score = model.calculate_risk(host, static_fps, cves, prior=None).score
+
+        assert mysql_score > static_score
