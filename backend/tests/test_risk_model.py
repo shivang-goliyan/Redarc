@@ -175,3 +175,35 @@ class TestDatabaseHigherThanStatic:
         static_score = model.calculate_risk(host, static_fps, cves, prior=None).score
 
         assert mysql_score > static_score
+
+
+class TestFactorBreakdown:
+    def test_all_fields_present(self, model):
+        host = FakeHost(exposure='internet', data_sensitivity=0.8)
+        fps = [FakeFingerprint(service_name='nginx')]
+        cves = [FakeCVE(cvss_v3_score=7.5, exploit_available=True)]
+
+        result = model.calculate_risk(host, fps, cves, prior=FakePrior(score=60.0))
+
+        expected_keys = {
+            'cvss_base', 'exploit_available', 'patch_available',
+            'exposure_multiplier', 'service_type', 'service_weight',
+            'data_sensitivity', 'bayesian_prior', 'bayesian_posterior',
+        }
+        assert set(result.factors.keys()) == expected_keys
+
+    def test_factor_values_correct(self, model):
+        host = FakeHost(exposure='internet', data_sensitivity=0.8)
+        fps = [FakeFingerprint(service_name='mysql')]
+        cves = [FakeCVE(cvss_v3_score=9.0, exploit_available=True, patch_available=False)]
+
+        result = model.calculate_risk(host, fps, cves, prior=None)
+
+        assert result.factors['cvss_base'] == 9.0
+        assert result.factors['exploit_available'] is True
+        assert result.factors['patch_available'] is False
+        assert result.factors['exposure_multiplier'] == 1.0
+        assert result.factors['service_type'] == 'database'
+        assert result.factors['service_weight'] == 0.9
+        assert result.factors['data_sensitivity'] == 0.8
+        assert result.factors['bayesian_prior'] is None
