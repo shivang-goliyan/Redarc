@@ -207,3 +207,36 @@ class TestFactorBreakdown:
         assert result.factors['service_weight'] == 0.9
         assert result.factors['data_sensitivity'] == 0.8
         assert result.factors['bayesian_prior'] is None
+
+
+class TestEdgeCases:
+    def test_no_fingerprints_no_cves(self, model):
+        host = FakeHost(exposure='unknown', data_sensitivity=0.5)
+        result = model.calculate_risk(host, [], [], prior=None)
+
+        assert result.score == pytest.approx(0.1 * 0.3 * 100, abs=0.01)
+
+    def test_score_clamped_to_100(self, model):
+        host = FakeHost(exposure='internet', data_sensitivity=1.0)
+        fps = [FakeFingerprint(service_name='mysql')]
+        cves = [FakeCVE(cvss_v3_score=10.0, exploit_available=True)]
+
+        result = model.calculate_risk(host, fps, cves, prior=FakePrior(score=99))
+        assert result.score <= 100
+
+    def test_score_clamped_to_zero(self, model):
+        host = FakeHost(exposure='internal', data_sensitivity=0.0)
+        fps = [FakeFingerprint(service_name='vsftpd')]
+        cves = []
+
+        result = model.calculate_risk(host, fps, cves, prior=None)
+        assert result.score >= 0
+
+    def test_unknown_service_gets_default(self, model):
+        host = FakeHost(exposure='internet', data_sensitivity=0.5)
+        fps = [FakeFingerprint(service_name='custom-daemon')]
+        cves = [FakeCVE(cvss_v3_score=6.0)]
+
+        result = model.calculate_risk(host, fps, cves, prior=None)
+        assert result.factors['service_type'] == 'unknown'
+        assert result.factors['service_weight'] == 0.5
