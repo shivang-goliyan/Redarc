@@ -7,8 +7,10 @@ logger = logging.getLogger(__name__)
 PROGRESS_KEY = 'scan:{scan_id}:progress'
 
 
-def _set_progress(scan_id: str, phase: str, pct: int) -> None:
-    cache.set(PROGRESS_KEY.format(scan_id=scan_id), {'phase': phase, 'pct': pct}, timeout=3600)
+def _set_progress(scan_id: str, phase: str, pct: int, message: str = '') -> None:
+    cache.set(PROGRESS_KEY.format(scan_id=scan_id), {
+        'phase': phase, 'pct': pct, 'message': message,
+    }, timeout=3600)
 
 
 @shared_task(bind=True, max_retries=0)
