@@ -1,10 +1,23 @@
 import logging
 from celery import shared_task
+from django.conf import settings
 from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
 PROGRESS_KEY = 'scan:{scan_id}:progress'
+
+_scan_timeout = getattr(settings, 'SCAN_TIMEOUT', 3600)
+
+
+def _fail_scan(scan_id: str, error: str) -> None:
+    from django.utils import timezone
+    from .models import Scan
+    Scan.objects.filter(pk=scan_id).update(
+        status=Scan.Status.FAILED,
+        error_message=error,
+        completed_at=timezone.now(),
+    )
 
 
 def _set_progress(scan_id: str, phase: str, pct: int, message: str = '') -> None:
