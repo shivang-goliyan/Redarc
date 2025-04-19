@@ -68,10 +68,9 @@ def task_discover(self, scan_id: str) -> dict:
     return {'hosts_found': host_count}
 
 
-@shared_task(bind=True, max_retries=0)
+@shared_task(bind=True, max_retries=0, time_limit=_scan_timeout)
 def task_port_scan(self, scan_id: str) -> dict:
     """Scan ports on every host linked to this scan."""
-    from django.utils import timezone
     from .models import Scan, ScanHost, Port
     from .nmap_wrapper import NmapScanner, ScanError
 
@@ -79,15 +78,13 @@ def task_port_scan(self, scan_id: str) -> dict:
     scan.phase = Scan.Phase.PORT_SCAN
     scan.save(update_fields=['phase'])
 
-    _set_progress(scan_id, 'port_scan', 0)
+    _set_progress(scan_id, 'port_scan', 0, 'Scanning ports')
 
     scan_hosts = list(ScanHost.objects.filter(scan=scan).select_related('host'))
     total = len(scan_hosts)
 
     if not total:
-        scan.status = Scan.Status.COMPLETED
-        scan.completed_at = timezone.now()
-        scan.save(update_fields=['status', 'completed_at'])
+        _set_progress(scan_id, 'port_scan', 100, 'No hosts to scan')
         return {'ports_found': 0}
 
     scanner = NmapScanner()
@@ -117,15 +114,12 @@ def task_port_scan(self, scan_id: str) -> dict:
             total_ports += 1
 
         pct = int(((idx + 1) / total) * 100)
-        _set_progress(scan_id, 'port_scan', pct)
+        _set_progress(scan_id, 'port_scan', pct, f'Scanned {idx + 1}/{total} hosts')
 
     scan.port_count = total_ports
     scan.save(update_fields=['port_count'])
 
     logger.info("Scan %s port scan done — %d ports across %d hosts", scan_id, total_ports, total)
-
-    # chain into fingerprinting
-    task_fingerprint.delay(scan_id)
     return {'ports_found': total_ports}
 
 
