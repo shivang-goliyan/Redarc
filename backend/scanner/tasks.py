@@ -26,9 +26,9 @@ def _set_progress(scan_id: str, phase: str, pct: int, message: str = '') -> None
     }, timeout=3600)
 
 
-@shared_task(bind=True, max_retries=0)
+@shared_task(bind=True, max_retries=0, time_limit=_scan_timeout)
 def task_discover(self, scan_id: str) -> dict:
-    """Run host discovery for a scan, then kick off port scanning."""
+    """Run host discovery for a scan."""
     from django.utils import timezone
     from .models import Scan, Host, ScanHost
     from .nmap_wrapper import NmapScanner, ScanError
@@ -40,18 +40,19 @@ def task_discover(self, scan_id: str) -> dict:
     scan.celery_task_id = self.request.id
     scan.save(update_fields=['status', 'phase', 'started_at', 'celery_task_id'])
 
-    _set_progress(scan_id, 'discovery', 0)
+    _set_progress(scan_id, 'discovery', 0, 'Starting host discovery')
 
     try:
         scanner = NmapScanner(timeout=scan.target.port_range and 300 or 300)
         ips = scanner.discover_hosts(scan.target.target)
     except ScanError as exc:
-        scan.status = Scan.Status.FAILED
-        scan.error_message = str(exc)
-        scan.completed_at = timezone.now()
-        scan.save(update_fields=['status', 'error_message', 'completed_at'])
+        _fail_scan(scan_id, str(exc))
         logger.error("Discovery failed for scan %s: %s", scan_id, exc)
-        return {'error': str(exc)}
+        raise
+    except Exception as exc:
+        _fail_scan(scan_id, f"Unexpected error during discovery: {exc}")
+        logger.exception("Discovery crashed for scan %s", scan_id)
+        raise
 
     host_count = 0
     for ip in ips:
@@ -61,12 +62,9 @@ def task_discover(self, scan_id: str) -> dict:
 
     scan.host_count = host_count
     scan.save(update_fields=['host_count'])
-    _set_progress(scan_id, 'discovery', 100)
+    _set_progress(scan_id, 'discovery', 100, f'Found {host_count} hosts')
 
     logger.info("Scan %s discovery done — %d hosts", scan_id, host_count)
-
-    # chain into port scanning
-    task_port_scan.delay(scan_id)
     return {'hosts_found': host_count}
 
 
