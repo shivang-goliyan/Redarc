@@ -123,18 +123,17 @@ def task_port_scan(self, scan_id: str) -> dict:
     return {'ports_found': total_ports}
 
 
-@shared_task(bind=True, max_retries=0)
+@shared_task(bind=True, max_retries=0, time_limit=_scan_timeout)
 def task_fingerprint(self, scan_id: str) -> dict:
     """Run fingerprint engine on all open ports for a scan."""
     import asyncio
-    from django.utils import timezone
     from .models import Scan, ScanHost, Port, ServiceFingerprint
     from .fingerprint import FingerprintEngine
 
     scan = Scan.objects.get(pk=scan_id)
     scan.phase = Scan.Phase.FINGERPRINT
     scan.save(update_fields=['phase'])
-    _set_progress(scan_id, 'fingerprint', 0)
+    _set_progress(scan_id, 'fingerprint', 0, 'Identifying services')
 
     engine = FingerprintEngine()
 
@@ -178,25 +177,22 @@ def task_fingerprint(self, scan_id: str) -> dict:
 
         if total_hosts:
             pct = int(((idx + 1) / total_hosts) * 100)
-            _set_progress(scan_id, 'fingerprint', pct)
+            _set_progress(scan_id, 'fingerprint', pct, f'Fingerprinted {idx + 1}/{total_hosts} hosts')
 
     logger.info("Scan %s fingerprint done — %d services identified", scan_id, total_fingerprints)
-
-    task_cve_lookup.delay(scan_id)
     return {'fingerprints': total_fingerprints}
 
 
-@shared_task(bind=True, max_retries=0)
+@shared_task(bind=True, max_retries=0, time_limit=_scan_timeout)
 def task_cve_lookup(self, scan_id: str) -> dict:
     """Match fingerprints to CVEs for all hosts in a scan."""
-    from django.utils import timezone
     from .models import Scan, ScanHost, ServiceFingerprint
     from .cve_matcher import create_host_cve_records
 
     scan = Scan.objects.get(pk=scan_id)
     scan.phase = Scan.Phase.CVE_LOOKUP
     scan.save(update_fields=['phase'])
-    _set_progress(scan_id, 'cve_lookup', 0)
+    _set_progress(scan_id, 'cve_lookup', 0, 'Matching CVEs')
 
     scan_hosts = list(
         ScanHost.objects.filter(scan=scan, is_up=True).select_related('host')
@@ -218,11 +214,10 @@ def task_cve_lookup(self, scan_id: str) -> dict:
 
         if total_hosts:
             pct = int(((idx + 1) / total_hosts) * 100)
-            _set_progress(scan_id, 'cve_lookup', pct)
+            _set_progress(scan_id, 'cve_lookup', pct, f'Checked {idx + 1}/{total_hosts} hosts')
 
     logger.info("Scan %s CVE lookup done — %d matches", scan_id, total_matches)
     return {'cve_matches': total_matches}
-
 
 
 @shared_task(bind=True, max_retries=0)
