@@ -263,6 +263,28 @@ def task_risk_score(self, scan_id: str) -> dict:
     return {'hosts_scored': scored}
 
 
+@shared_task(bind=True, max_retries=0)
+def task_complete(self, scan_id: str) -> dict:
+    """Finalize scan — update counts and mark completed."""
+    from django.utils import timezone
+    from .models import Scan, ScanHost, Port
+
+    scan = Scan.objects.get(pk=scan_id)
+
+    host_count = ScanHost.objects.filter(scan=scan, is_up=True).count()
+    port_count = Port.objects.filter(scan_host__scan=scan, state='open').count()
+
+    scan.host_count = host_count
+    scan.port_count = port_count
+    scan.status = Scan.Status.COMPLETED
+    scan.completed_at = timezone.now()
+    scan.save(update_fields=['host_count', 'port_count', 'status', 'completed_at'])
+
+    _set_progress(scan_id, 'complete', 100, 'Scan finished')
+    logger.info("Scan %s completed — %d hosts, %d open ports", scan_id, host_count, port_count)
+    return {'host_count': host_count, 'port_count': port_count}
+
+
 @shared_task
 def sync_nvd_cves() -> dict[str, int]:
     """Daily NVD sync — incremental if we have existing data, full otherwise."""
