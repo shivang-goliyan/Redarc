@@ -220,7 +220,7 @@ def task_cve_lookup(self, scan_id: str) -> dict:
     return {'cve_matches': total_matches}
 
 
-@shared_task(bind=True, max_retries=0)
+@shared_task(bind=True, max_retries=0, time_limit=_scan_timeout)
 def task_risk_score(self, scan_id: str) -> dict:
     """Calculate Bayesian risk scores for every host in a scan."""
     from django.utils import timezone
@@ -230,7 +230,7 @@ def task_risk_score(self, scan_id: str) -> dict:
     scan = Scan.objects.get(pk=scan_id)
     scan.phase = Scan.Phase.RISK_SCORING
     scan.save(update_fields=['phase'])
-    _set_progress(scan_id, 'risk_scoring', 0)
+    _set_progress(scan_id, 'risk_scoring', 0, 'Calculating risk scores')
 
     scan_hosts = list(
         ScanHost.objects.filter(scan=scan, is_up=True).select_related('host')
@@ -257,11 +257,7 @@ def task_risk_score(self, scan_id: str) -> dict:
 
         if total:
             pct = int(((idx + 1) / total) * 100)
-            _set_progress(scan_id, 'risk_scoring', pct)
-
-    scan.status = Scan.Status.COMPLETED
-    scan.completed_at = timezone.now()
-    scan.save(update_fields=['status', 'completed_at'])
+            _set_progress(scan_id, 'risk_scoring', pct, f'Scored {idx + 1}/{total} hosts')
 
     logger.info("Scan %s risk scoring done \u2014 %d hosts scored", scan_id, scored)
     return {'hosts_scored': scored}
