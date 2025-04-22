@@ -1,5 +1,5 @@
 import logging
-from celery import shared_task
+from celery import chain, shared_task
 from django.conf import settings
 from django.core.cache import cache
 
@@ -8,6 +8,20 @@ logger = logging.getLogger(__name__)
 PROGRESS_KEY = 'scan:{scan_id}:progress'
 
 _scan_timeout = getattr(settings, 'SCAN_TIMEOUT', 3600)
+
+
+@shared_task
+def run_scan_pipeline(scan_id: str) -> None:
+    """Kick off the full scan pipeline as a Celery chain."""
+    pipeline = chain(
+        task_discover.si(scan_id),
+        task_port_scan.si(scan_id),
+        task_fingerprint.si(scan_id),
+        task_cve_lookup.si(scan_id),
+        task_risk_score.si(scan_id),
+        task_complete.si(scan_id),
+    )
+    pipeline.apply_async()
 
 
 def _fail_scan(scan_id: str, error: str) -> None:
