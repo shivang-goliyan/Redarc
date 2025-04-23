@@ -59,17 +59,27 @@ class ScanTargetDetailSerializer(serializers.ModelSerializer):
         return ScanSummarySerializer(scans, many=True).data
 
 
+class ScanCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Scan
+        fields = ['target', 'name']
+
+
 class ScanSerializer(serializers.ModelSerializer):
     target_name = serializers.CharField(source='target.name', read_only=True)
+    ws_channel = serializers.SerializerMethodField()
 
     class Meta:
         model = Scan
         fields = [
             'id', 'target', 'target_name', 'name', 'status', 'phase',
             'progress', 'host_count', 'port_count', 'error_message',
-            'started_at', 'completed_at', 'created_at',
+            'started_at', 'completed_at', 'created_at', 'ws_channel',
         ]
         read_only_fields = fields
+
+    def get_ws_channel(self, obj: Scan) -> str:
+        return f'scan.{obj.id}'
 
 
 class ScanHostSummarySerializer(serializers.ModelSerializer):
