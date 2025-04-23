@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework import viewsets, mixins, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -84,6 +85,18 @@ class ScanViewSet(
             ScanSerializer(scan).data,
             status=status.HTTP_201_CREATED,
         )
+
+    @action(detail=True, methods=['get'])
+    def progress(self, request, pk=None):
+        scan = self.get_object()
+        data = cache.get(f'scan:{scan.id}:progress')
+        if not data:
+            data = {
+                'phase': scan.phase or '',
+                'pct': scan.progress,
+                'message': '',
+            }
+        return Response(data)
 
 
 class HostViewSet(
