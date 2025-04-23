@@ -1,4 +1,4 @@
-from rest_framework import viewsets, mixins
+from rest_framework import viewsets, mixins, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -6,7 +6,7 @@ from .filters import ScanFilter
 from .models import ScanTarget, Scan, Host, ScanHost, Port, HostCVE
 from .serializers import (
     ScanTargetSerializer, ScanTargetDetailSerializer,
-    ScanSerializer, ScanDetailSerializer,
+    ScanCreateSerializer, ScanSerializer, ScanDetailSerializer,
     HostDetailSerializer, HostUpdateSerializer,
     PortWithFingerprintSerializer, HostCVEDetailSerializer,
 )
@@ -33,7 +33,12 @@ class ScanTargetViewSet(
         serializer.save(owner=self.request.user)
 
 
-class ScanViewSet(viewsets.ReadOnlyModelViewSet):
+class ScanViewSet(
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
+    viewsets.GenericViewSet,
+):
     filterset_class = ScanFilter
 
     def get_queryset(self):
@@ -42,9 +47,43 @@ class ScanViewSet(viewsets.ReadOnlyModelViewSet):
         ).select_related('target')
 
     def get_serializer_class(self):
+        if self.action == 'create':
+            return ScanCreateSerializer
         if self.action == 'retrieve':
             return ScanDetailSerializer
         return ScanSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        target = serializer.validated_data['target']
+
+        if target.owner != request.user:
+            return Response(
+                {'detail': 'Target not found'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        active = Scan.objects.filter(
+            target=target,
+            status__in=[Scan.Status.PENDING, Scan.Status.RUNNING],
+        ).exists()
+        if active:
+            return Response(
+                {'detail': 'Target already has an active scan'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        scan = serializer.save()
+
+        from .tasks import run_scan_pipeline
+        run_scan_pipeline.delay(str(scan.id))
+
+        return Response(
+            ScanSerializer(scan).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class HostViewSet(
