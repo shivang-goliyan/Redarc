@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth import get_user_model
 from scanner.models import ScanTarget, Scan
@@ -149,12 +151,46 @@ class TestScanAPI:
         assert len(resp.data['hosts']) == 1
         assert resp.data['hosts'][0]['ip_address'] == '192.168.1.10'
 
-    def test_read_only(self, auth_client, scan_target):
+    @patch('scanner.tasks.run_scan_pipeline.delay')
+    def test_create_scan(self, mock_pipeline, auth_client, scan_target):
         resp = auth_client.post('/api/v1/scans/', {
             'target': str(scan_target.id),
             'name': 'New scan',
         })
-        assert resp.status_code == 405
+        assert resp.status_code == 201
+        assert resp.data['status'] == 'pending'
+        assert resp.data['ws_channel'].startswith('scan.')
+        mock_pipeline.assert_called_once()
+
+    @patch('scanner.tasks.run_scan_pipeline.delay')
+    def test_create_no_name(self, mock_pipeline, auth_client, scan_target):
+        resp = auth_client.post('/api/v1/scans/', {
+            'target': str(scan_target.id),
+        })
+        assert resp.status_code == 201
+
+    @patch('scanner.tasks.run_scan_pipeline.delay')
+    def test_reject_duplicate(self, mock_pipeline, auth_client, scan_target):
+        Scan.objects.create(target=scan_target, status='running')
+        resp = auth_client.post('/api/v1/scans/', {
+            'target': str(scan_target.id),
+        })
+        assert resp.status_code == 409
+
+    def test_create_other_target(self, auth_client, other_user):
+        target = ScanTarget.objects.create(
+            owner=other_user, name='Their net', target='10.0.0.0/8',
+        )
+        resp = auth_client.post('/api/v1/scans/', {
+            'target': str(target.id),
+        })
+        assert resp.status_code == 404
+
+    def test_progress_endpoint(self, auth_client, scan):
+        resp = auth_client.get(f'/api/v1/scans/{scan.id}/progress/')
+        assert resp.status_code == 200
+        assert 'phase' in resp.data
+        assert 'pct' in resp.data
 
     def test_owner_scoped(self, auth_client, other_user):
         other_target = ScanTarget.objects.create(

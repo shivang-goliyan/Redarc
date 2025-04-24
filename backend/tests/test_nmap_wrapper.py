@@ -201,8 +201,7 @@ class TestTaskDiscover:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_discover
-        with patch('scanner.tasks.task_port_scan.delay') as mock_chain:
-            result = task_discover(str(scan.id))
+        result = task_discover(str(scan.id))
 
         assert result['hosts_found'] == 2
         assert Host.objects.filter(ip_address='192.168.1.5').exists()
@@ -212,8 +211,6 @@ class TestTaskDiscover:
         scan.refresh_from_db()
         assert scan.status == Scan.Status.RUNNING
         assert scan.host_count == 2
-
-        mock_chain.assert_called_once_with(str(scan.id))
 
     @patch('scanner.nmap_wrapper.nmap.PortScanner')
     def test_handles_scan_error(self, mock_cls, scan_target, scan):
@@ -225,9 +222,10 @@ class TestTaskDiscover:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_discover
-        result = task_discover(str(scan.id))
+        from scanner.nmap_wrapper import ScanError
+        with pytest.raises((ScanError, Exception)):
+            task_discover(str(scan.id))
 
-        assert 'error' in result
         scan.refresh_from_db()
         assert scan.status == Scan.Status.FAILED
         assert scan.error_message
@@ -241,8 +239,7 @@ class TestTaskDiscover:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_discover
-        with patch('scanner.tasks.task_port_scan.delay'):
-            result = task_discover(str(scan.id))
+        result = task_discover(str(scan.id))
 
         assert result['hosts_found'] == 1
         assert Host.objects.filter(ip_address='192.168.1.10').count() == 1
@@ -265,8 +262,7 @@ class TestTaskPortScan:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_port_scan
-        with patch('scanner.tasks.task_fingerprint.delay') as mock_chain:
-            result = task_port_scan(str(scan.id))
+        result = task_port_scan(str(scan.id))
 
         assert result['ports_found'] == 2
         assert Port.objects.filter(scan_host=scan_host).count() == 2
@@ -274,7 +270,6 @@ class TestTaskPortScan:
 
         scan.refresh_from_db()
         assert scan.port_count == 2
-        mock_chain.assert_called_once_with(str(scan.id))
 
     @patch('scanner.nmap_wrapper.nmap.PortScanner')
     def test_no_hosts(self, mock_cls, scan_target, scan):
@@ -285,8 +280,6 @@ class TestTaskPortScan:
         result = task_port_scan(str(scan.id))
 
         assert result['ports_found'] == 0
-        scan.refresh_from_db()
-        assert scan.status == Scan.Status.COMPLETED
 
     @patch('scanner.nmap_wrapper.nmap.PortScanner')
     def test_host_unreachable(self, mock_cls, scan_target, scan, host, scan_host):
@@ -298,8 +291,7 @@ class TestTaskPortScan:
         mock_cls.return_value = nm
 
         from scanner.tasks import task_port_scan
-        with patch('scanner.tasks.task_fingerprint.delay'):
-            result = task_port_scan(str(scan.id))
+        result = task_port_scan(str(scan.id))
 
         assert result['ports_found'] == 0
         scan_host.refresh_from_db()
