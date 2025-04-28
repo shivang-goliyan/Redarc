@@ -6,7 +6,12 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'redarc.settings')
 
 django_asgi_app = get_asgi_application()
 
+from scanner.middleware import JWTAuthMiddleware
+from scanner.routing import websocket_urlpatterns
+
 application = ProtocolTypeRouter({
     'http': django_asgi_app,
-    # websocket routing will be added in a later phase
+    'websocket': JWTAuthMiddleware(
+        URLRouter(websocket_urlpatterns)
+    ),
 })
