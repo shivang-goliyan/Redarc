@@ -305,6 +305,10 @@ def task_complete(self, scan_id: str) -> dict:
     host_count = ScanHost.objects.filter(scan=scan, is_up=True).count()
     port_count = Port.objects.filter(scan_host__scan=scan, state='open').count()
 
+    duration = None
+    if scan.started_at:
+        duration = int((timezone.now() - scan.started_at).total_seconds())
+
     scan.host_count = host_count
     scan.port_count = port_count
     scan.status = Scan.Status.COMPLETED
@@ -312,6 +316,13 @@ def task_complete(self, scan_id: str) -> dict:
     scan.save(update_fields=['host_count', 'port_count', 'status', 'completed_at'])
 
     _set_progress(scan_id, 'complete', 100, 'Scan finished')
+
+    _ws_send(scan_id, 'scan.completed', {
+        'host_count': host_count,
+        'port_count': port_count,
+        'duration_seconds': duration,
+    })
+
     logger.info("Scan %s completed — %d hosts, %d open ports", scan_id, host_count, port_count)
     return {'host_count': host_count, 'port_count': port_count}
 
