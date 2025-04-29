@@ -40,6 +40,22 @@ def _set_progress(scan_id: str, phase: str, pct: int, message: str = '') -> None
     }, timeout=3600)
 
 
+def _ws_send(scan_id: str, msg_type: str, data: dict) -> None:
+    """Push a message to the scan's channel group (fire-and-forget)."""
+    try:
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        layer = get_channel_layer()
+        if layer is None:
+            return
+        async_to_sync(layer.group_send)(
+            f'scan_{scan_id}',
+            {'type': msg_type, 'data': data},
+        )
+    except Exception as exc:
+        logger.debug("WS broadcast failed for scan %s: %s", scan_id, exc)
+
+
 @shared_task(bind=True, max_retries=0, time_limit=_scan_timeout)
 def task_discover(self, scan_id: str) -> dict:
     """Run host discovery for a scan."""
