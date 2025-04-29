@@ -32,12 +32,13 @@ def _fail_scan(scan_id: str, error: str) -> None:
         error_message=error,
         completed_at=timezone.now(),
     )
+    _ws_send(scan_id, 'scan.failed', {'error': error})
 
 
 def _set_progress(scan_id: str, phase: str, pct: int, message: str = '') -> None:
-    cache.set(PROGRESS_KEY.format(scan_id=scan_id), {
-        'phase': phase, 'pct': pct, 'message': message,
-    }, timeout=3600)
+    payload = {'phase': phase, 'pct': pct, 'message': message}
+    cache.set(PROGRESS_KEY.format(scan_id=scan_id), payload, timeout=3600)
+    _ws_send(scan_id, 'scan.progress', payload)
 
 
 def _ws_send(scan_id: str, msg_type: str, data: dict) -> None:
