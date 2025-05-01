@@ -35,6 +35,12 @@ export interface Host {
   last_seen: string
 }
 
+export interface ScanProgress {
+  phase: string
+  pct: number
+  message: string
+}
+
 export interface PaginatedResponse<T> {
   count: number
   next: string | null
