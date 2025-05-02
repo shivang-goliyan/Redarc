@@ -33,12 +33,16 @@ export function useScanSocket(scanId: string, opts: ScanSocketOptions = {}) {
   const progress = ref<ScanProgressData | null>(null)
 
   let ws: WebSocket | null = null
+  let retryCount = 0
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+  const maxRetries = 5
 
   function getWsUrl(): string {
     const token = localStorage.getItem('access_token') || ''
     const config = useRuntimeConfig()
     const apiBase: string = config.public.apiBase as string
 
+    // derive ws host from apiBase (http://host:port/api/v1 -> ws://host:port)
     let wsBase: string
     try {
       const url = new URL(apiBase)
@@ -59,11 +63,26 @@ export function useScanSocket(scanId: string, opts: ScanSocketOptions = {}) {
 
     ws.onopen = () => {
       connected.value = true
+      retryCount = 0
     }
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       connected.value = false
       ws = null
+
+      // 4001 = auth rejected, don't retry
+      if (ev.code === 4001) {
+        error.value = 'Authentication failed'
+        return
+      }
+
+      if (retryCount < maxRetries) {
+        const delay = Math.min(1000 * 2 ** retryCount, 16000)
+        retryTimer = setTimeout(() => {
+          retryCount++
+          connect()
+        }, delay)
+      }
     }
 
     ws.onerror = () => {
@@ -97,6 +116,10 @@ export function useScanSocket(scanId: string, opts: ScanSocketOptions = {}) {
   }
 
   function disconnect() {
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      retryTimer = null
+    }
     if (ws) {
       ws.close()
       ws = null
