@@ -1,16 +1,75 @@
+from datetime import timedelta
+
 from django.core.cache import cache
+from django.db import connection
+from django.db.models import Subquery, OuterRef, Avg, Prefetch
+from django.utils import timezone
 from rest_framework import viewsets, mixins, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .filters import ScanFilter
-from .models import ScanTarget, Scan, Host, ScanHost, Port, HostCVE
+from .models import (
+    ScanTarget, Scan, Host, ScanHost, Port,
+    HostCVE, RiskScore,
+)
 from .serializers import (
     ScanTargetSerializer, ScanTargetDetailSerializer,
     ScanCreateSerializer, ScanSerializer, ScanDetailSerializer,
     HostDetailSerializer, HostUpdateSerializer,
     PortWithFingerprintSerializer, HostCVEDetailSerializer,
 )
+
+
+def _load_scan_snapshot(scan):
+    """Build {ip: {host_id, hostname, ports, cves, risk_score}} for diffing."""
+    scan_hosts = (
+        ScanHost.objects
+        .filter(scan=scan, is_up=True)
+        .select_related('host')
+        .prefetch_related(
+            Prefetch(
+                'ports',
+                queryset=Port.objects.select_related('fingerprint')
+                    .prefetch_related('fingerprint__cve_matches'),
+            ),
+        )
+    )
+
+    risk_map = dict(
+        RiskScore.objects.filter(scan=scan).values_list('host_id', 'score')
+    )
+
+    snapshot = {}
+    for sh in scan_hosts:
+        ip = str(sh.host.ip_address)
+        ports = {}
+        cves = set()
+
+        for port in sh.ports.all():
+            if port.state != 'open':
+                continue
+            fp = getattr(port, 'fingerprint', None)
+            ports[(port.port_number, port.protocol)] = {
+                'port_number': port.port_number,
+                'protocol': port.protocol,
+                'service_name': fp.service_name if fp else None,
+                'service_version': fp.service_version if fp else None,
+            }
+            if fp:
+                for hcve in fp.cve_matches.all():
+                    cves.add(hcve.cve_id)
+
+        snapshot[ip] = {
+            'host_id': str(sh.host.id),
+            'hostname': sh.host.hostname,
+            'ports': ports,
+            'cves': cves,
+            'risk_score': risk_map.get(sh.host_id),
+        }
+
+    return snapshot
 
 
 class ScanTargetViewSet(
