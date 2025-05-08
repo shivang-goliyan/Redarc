@@ -157,6 +157,146 @@ class ScanViewSet(
             }
         return Response(data)
 
+    @action(detail=False, methods=['get'])
+    def compare(self, request):
+        scan_a_id = request.query_params.get('scan_a')
+        scan_b_id = request.query_params.get('scan_b')
+
+        if not scan_a_id or not scan_b_id:
+            return Response(
+                {'detail': 'Both scan_a and scan_b params required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        qs = self.get_queryset()
+        try:
+            scan_a = qs.get(id=scan_a_id)
+            scan_b = qs.get(id=scan_b_id)
+        except Scan.DoesNotExist:
+            return Response(
+                {'detail': 'Scan not found'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if scan_a.status != Scan.Status.COMPLETED or scan_b.status != Scan.Status.COMPLETED:
+            return Response(
+                {'detail': 'Both scans must be completed'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if scan_a.target_id != scan_b.target_id:
+            return Response(
+                {'detail': 'Scans must target the same network'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        snap_a = _load_scan_snapshot(scan_a)
+        snap_b = _load_scan_snapshot(scan_b)
+
+        ips_a = set(snap_a.keys())
+        ips_b = set(snap_b.keys())
+
+        hosts_added = [
+            {'ip_address': ip, 'hostname': snap_b[ip]['hostname'], 'host_id': snap_b[ip]['host_id']}
+            for ip in sorted(ips_b - ips_a)
+        ]
+        hosts_removed = [
+            {'ip_address': ip, 'hostname': snap_a[ip]['hostname'], 'host_id': snap_a[ip]['host_id']}
+            for ip in sorted(ips_a - ips_b)
+        ]
+
+        changes = []
+        total_ports_opened = 0
+        total_ports_closed = 0
+        total_new_cves = 0
+        total_resolved_cves = 0
+
+        for ip in sorted(ips_a & ips_b):
+            a = snap_a[ip]
+            b = snap_b[ip]
+
+            ports_a = set(a['ports'].keys())
+            ports_b = set(b['ports'].keys())
+
+            opened = []
+            for key in sorted(ports_b - ports_a):
+                p = b['ports'][key]
+                svc = p['service_name'] or ''
+                if p['service_version']:
+                    svc += f"/{p['service_version']}"
+                opened.append({
+                    'port': p['port_number'],
+                    'protocol': p['protocol'],
+                    'service': svc or None,
+                })
+
+            closed = []
+            for key in sorted(ports_a - ports_b):
+                p = a['ports'][key]
+                closed.append({'port': p['port_number'], 'protocol': p['protocol']})
+
+            version_changes = []
+            for key in sorted(ports_a & ports_b):
+                pa = a['ports'][key]
+                pb = b['ports'][key]
+                if pa['service_version'] != pb['service_version']:
+                    version_changes.append({
+                        'port': pa['port_number'],
+                        'protocol': pa['protocol'],
+                        'service': pa['service_name'] or pb['service_name'],
+                        'old_version': pa['service_version'],
+                        'new_version': pb['service_version'],
+                    })
+
+            new_cves = sorted(b['cves'] - a['cves'])
+            resolved_cves = sorted(a['cves'] - b['cves'])
+
+            risk_a = a['risk_score']
+            risk_b = b['risk_score']
+            host_risk_delta = None
+            if risk_a is not None and risk_b is not None:
+                host_risk_delta = round(risk_b - risk_a, 1)
+
+            if opened or closed or version_changes or new_cves or resolved_cves:
+                changes.append({
+                    'ip_address': ip,
+                    'hostname': b['hostname'],
+                    'host_id': b['host_id'],
+                    'ports_opened': opened,
+                    'ports_closed': closed,
+                    'version_changes': version_changes,
+                    'new_cves': new_cves,
+                    'resolved_cves': resolved_cves,
+                    'risk_delta': host_risk_delta,
+                })
+
+            total_ports_opened += len(opened)
+            total_ports_closed += len(closed)
+            total_new_cves += len(new_cves)
+            total_resolved_cves += len(resolved_cves)
+
+        scores_a = [v['risk_score'] for v in snap_a.values() if v['risk_score'] is not None]
+        scores_b = [v['risk_score'] for v in snap_b.values() if v['risk_score'] is not None]
+        avg_a = sum(scores_a) / len(scores_a) if scores_a else 0
+        avg_b = sum(scores_b) / len(scores_b) if scores_b else 0
+
+        return Response({
+            'scan_a': {'id': str(scan_a.id), 'name': scan_a.name, 'created_at': scan_a.created_at},
+            'scan_b': {'id': str(scan_b.id), 'name': scan_b.name, 'created_at': scan_b.created_at},
+            'summary': {
+                'hosts_added': len(hosts_added),
+                'hosts_removed': len(hosts_removed),
+                'ports_opened': total_ports_opened,
+                'ports_closed': total_ports_closed,
+                'new_cves': total_new_cves,
+                'resolved_cves': total_resolved_cves,
+                'risk_delta': round(avg_b - avg_a, 1),
+            },
+            'hosts_added': hosts_added,
+            'hosts_removed': hosts_removed,
+            'changes': changes,
+        })
+
 
 class HostViewSet(
     mixins.RetrieveModelMixin,
