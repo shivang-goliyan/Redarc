@@ -345,3 +345,53 @@ class HostViewSet(
         ).select_related('cve', 'fingerprint__port')
         serializer = HostCVEDetailSerializer(host_cves, many=True)
         return Response(serializer.data)
+
+
+class DashboardSummaryView(APIView):
+    def get(self, request):
+        user_scans = Scan.objects.filter(target__owner=request.user)
+        user_host_ids = (
+            ScanHost.objects
+            .filter(scan__in=user_scans)
+            .values_list('host_id', flat=True)
+            .distinct()
+        )
+
+        total_hosts = user_host_ids.count()
+        total_scans = user_scans.filter(status=Scan.Status.COMPLETED).count()
+        total_cves = (
+            HostCVE.objects
+            .filter(fingerprint__port__scan_host__scan__in=user_scans)
+            .values('cve_id')
+            .distinct()
+            .count()
+        )
+
+        latest_score_sq = (
+            RiskScore.objects
+            .filter(host=OuterRef('pk'), scan__target__owner=request.user)
+            .order_by('-scored_at')
+            .values('score')[:1]
+        )
+
+        hosts_scored = (
+            Host.objects
+            .filter(id__in=user_host_ids)
+            .annotate(latest_score=Subquery(latest_score_sq))
+            .filter(latest_score__isnull=False)
+        )
+
+        avg_risk = hosts_scored.aggregate(avg=Avg('latest_score'))['avg'] or 0.0
+
+        return Response({
+            'total_hosts': total_hosts,
+            'total_scans': total_scans,
+            'total_cves': total_cves,
+            'avg_risk_score': round(avg_risk, 1),
+            'risk_distribution': {
+                'low': hosts_scored.filter(latest_score__lt=25).count(),
+                'medium': hosts_scored.filter(latest_score__gte=25, latest_score__lt=50).count(),
+                'high': hosts_scored.filter(latest_score__gte=50, latest_score__lt=75).count(),
+                'critical': hosts_scored.filter(latest_score__gte=75).count(),
+            },
+        })
