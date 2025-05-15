@@ -395,3 +395,46 @@ class DashboardSummaryView(APIView):
                 'critical': hosts_scored.filter(latest_score__gte=75).count(),
             },
         })
+
+
+class DashboardRiskTrendView(APIView):
+    ALLOWED_BUCKETS = frozenset({'1 hour', '6 hours', '12 hours', '1 day', '7 days'})
+
+    def get(self, request):
+        try:
+            days = min(int(request.query_params.get('days', 30)), 365)
+        except (ValueError, TypeError):
+            days = 30
+
+        bucket = request.query_params.get('bucket', '1 day')
+        if bucket not in self.ALLOWED_BUCKETS:
+            bucket = '1 day'
+
+        cutoff = timezone.now() - timedelta(days=days)
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT
+                    time_bucket(%(bucket)s::interval, rs.scored_at) AS period,
+                    AVG(rs.score),
+                    MAX(rs.score),
+                    COUNT(DISTINCT rs.host_id)
+                FROM scanner_riskscore rs
+                INNER JOIN scanner_scan s ON rs.scan_id = s.id
+                INNER JOIN scanner_scantarget st ON s.target_id = st.id
+                WHERE rs.scored_at > %(cutoff)s
+                  AND st.owner_id = %(owner_id)s
+                GROUP BY 1
+                ORDER BY 1
+            """, {'bucket': bucket, 'cutoff': cutoff, 'owner_id': request.user.id})
+
+            results = []
+            for row in cursor.fetchall():
+                results.append({
+                    'period': row[0].isoformat() if row[0] else None,
+                    'avg_score': round(row[1], 1) if row[1] else 0,
+                    'max_score': round(row[2], 1) if row[2] else 0,
+                    'host_count': row[3],
+                })
+
+        return Response(results)
