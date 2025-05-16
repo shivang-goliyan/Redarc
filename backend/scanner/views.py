@@ -438,3 +438,69 @@ class DashboardRiskTrendView(APIView):
                 })
 
         return Response(results)
+
+
+class DashboardTopHostsView(APIView):
+    def get(self, request):
+        try:
+            limit = max(min(int(request.query_params.get('limit', 10)), 50), 1)
+        except (ValueError, TypeError):
+            limit = 10
+
+        latest_score_sq = (
+            RiskScore.objects
+            .filter(host=OuterRef('pk'), scan__target__owner=request.user)
+            .order_by('-scored_at')
+        )
+
+        user_host_ids = (
+            ScanHost.objects
+            .filter(scan__target__owner=request.user)
+            .values_list('host_id', flat=True)
+            .distinct()
+        )
+
+        hosts = (
+            Host.objects
+            .filter(id__in=user_host_ids)
+            .annotate(
+                latest_score=Subquery(latest_score_sq.values('score')[:1]),
+                latest_scan_id=Subquery(latest_score_sq.values('scan_id')[:1]),
+            )
+            .filter(latest_score__isnull=False)
+            .order_by('-latest_score')[:limit]
+        )
+
+        results = []
+        for h in hosts:
+            top_cve = (
+                HostCVE.objects
+                .filter(
+                    fingerprint__port__scan_host__host=h,
+                    fingerprint__port__scan_host__scan_id=h.latest_scan_id,
+                )
+                .select_related('cve')
+                .order_by('-cve__cvss_v3_score')
+                .first()
+            )
+
+            open_ports = Port.objects.filter(
+                scan_host__host=h,
+                scan_host__scan_id=h.latest_scan_id,
+                state='open',
+            ).count()
+
+            results.append({
+                'host_id': str(h.id),
+                'ip_address': str(h.ip_address),
+                'hostname': h.hostname,
+                'risk_score': round(h.latest_score, 1),
+                'open_port_count': open_ports,
+                'top_cve': {
+                    'id': top_cve.cve_id,
+                    'cvss_v3_score': top_cve.cve.cvss_v3_score,
+                    'description': top_cve.cve.description[:200],
+                } if top_cve else None,
+            })
+
+        return Response(results)
