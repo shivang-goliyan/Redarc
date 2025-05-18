@@ -20,6 +20,7 @@ def api_root(request):
             'targets': '/api/v1/targets/',
             'scans': '/api/v1/scans/',
             'hosts': '/api/v1/hosts/',
+            'dashboard': '/api/v1/dashboard/',
             'accounts': '/api/v1/accounts/',
         },
     })
