@@ -253,3 +253,51 @@ class TestScanCompare:
             'scan_a': str(a.id), 'scan_b': str(b.id),
         })
         assert resp.status_code == 404
+
+
+@pytest.mark.django_db
+class TestDashboardSummary:
+    def test_summary(self, auth_client, scan, scan_host, risk_score):
+        resp = auth_client.get('/api/v1/dashboard/summary/')
+        assert resp.status_code == 200
+        assert resp.data['total_hosts'] == 1
+        assert resp.data['total_scans'] == 1
+        assert resp.data['avg_risk_score'] == 72.5
+        assert 'risk_distribution' in resp.data
+
+    def test_empty(self, auth_client, user):
+        resp = auth_client.get('/api/v1/dashboard/summary/')
+        assert resp.status_code == 200
+        assert resp.data['total_hosts'] == 0
+        assert resp.data['total_scans'] == 0
+        assert resp.data['total_cves'] == 0
+        assert resp.data['avg_risk_score'] == 0.0
+
+    def test_risk_buckets(self, auth_client, scan_target):
+        s = Scan.objects.create(
+            target=scan_target, status='completed',
+            started_at=timezone.now(), completed_at=timezone.now(),
+        )
+        for i, score_val in enumerate([10, 30, 60, 90]):
+            h = Host.objects.create(ip_address=f'10.0.1.{i + 1}')
+            ScanHost.objects.create(scan=s, host=h, is_up=True)
+            RiskScore.objects.create(
+                host=h, scan=s, score=score_val,
+                p_exploitable=0.5, p_impact=0.5, factors={},
+                scored_at=timezone.now(),
+            )
+
+        resp = auth_client.get('/api/v1/dashboard/summary/')
+        dist = resp.data['risk_distribution']
+        assert dist['low'] == 1
+        assert dist['medium'] == 1
+        assert dist['high'] == 1
+        assert dist['critical'] == 1
+
+    def test_cve_count(self, auth_client, scan, scan_host, port, fingerprint, cve, host_cve):
+        resp = auth_client.get('/api/v1/dashboard/summary/')
+        assert resp.data['total_cves'] == 1
+
+    def test_unauth(self, api_client):
+        resp = api_client.get('/api/v1/dashboard/summary/')
+        assert resp.status_code == 401
