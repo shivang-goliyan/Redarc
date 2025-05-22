@@ -301,3 +301,63 @@ class TestDashboardSummary:
     def test_unauth(self, api_client):
         resp = api_client.get('/api/v1/dashboard/summary/')
         assert resp.status_code == 401
+
+
+@pytest.mark.django_db
+class TestDashboardTopHosts:
+    def test_returns_hosts(self, auth_client, scan, scan_host, risk_score):
+        resp = auth_client.get('/api/v1/dashboard/top-hosts/')
+        assert resp.status_code == 200
+        assert len(resp.data) == 1
+        assert resp.data[0]['risk_score'] == 72.5
+        assert resp.data[0]['ip_address'] == '192.168.1.10'
+
+    def test_ordering(self, auth_client, scan_target):
+        s = Scan.objects.create(
+            target=scan_target, status='completed',
+            started_at=timezone.now(), completed_at=timezone.now(),
+        )
+        h1 = Host.objects.create(ip_address='10.0.2.1')
+        h2 = Host.objects.create(ip_address='10.0.2.2')
+        ScanHost.objects.create(scan=s, host=h1, is_up=True)
+        ScanHost.objects.create(scan=s, host=h2, is_up=True)
+        RiskScore.objects.create(
+            host=h1, scan=s, score=30, p_exploitable=0.3,
+            p_impact=0.3, factors={}, scored_at=timezone.now(),
+        )
+        RiskScore.objects.create(
+            host=h2, scan=s, score=90, p_exploitable=0.9,
+            p_impact=0.9, factors={}, scored_at=timezone.now(),
+        )
+
+        resp = auth_client.get('/api/v1/dashboard/top-hosts/')
+        assert resp.data[0]['risk_score'] == 90.0
+        assert resp.data[1]['risk_score'] == 30.0
+
+    def test_with_cve(self, auth_client, scan, scan_host, port, fingerprint, cve, host_cve, risk_score):
+        resp = auth_client.get('/api/v1/dashboard/top-hosts/')
+        assert resp.data[0]['top_cve'] is not None
+        assert resp.data[0]['top_cve']['id'] == 'CVE-2023-44487'
+        assert resp.data[0]['open_port_count'] == 1
+
+    def test_limit(self, auth_client, scan_target):
+        s = Scan.objects.create(
+            target=scan_target, status='completed',
+            started_at=timezone.now(), completed_at=timezone.now(),
+        )
+        for i in range(5):
+            h = Host.objects.create(ip_address=f'10.0.3.{i + 1}')
+            ScanHost.objects.create(scan=s, host=h, is_up=True)
+            RiskScore.objects.create(
+                host=h, scan=s, score=50 + i * 10,
+                p_exploitable=0.5, p_impact=0.5, factors={},
+                scored_at=timezone.now(),
+            )
+
+        resp = auth_client.get('/api/v1/dashboard/top-hosts/', {'limit': 3})
+        assert len(resp.data) == 3
+
+    def test_empty(self, auth_client, user):
+        resp = auth_client.get('/api/v1/dashboard/top-hosts/')
+        assert resp.status_code == 200
+        assert resp.data == []
