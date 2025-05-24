@@ -346,6 +346,41 @@ class HostViewSet(
         serializer = HostCVEDetailSerializer(host_cves, many=True)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['get'], url_path='risk-history')
+    def risk_history(self, request, pk=None):
+        host = self.get_object()
+        try:
+            days = min(int(request.query_params.get('days', 30)), 365)
+        except (ValueError, TypeError):
+            days = 30
+
+        cutoff = timezone.now() - timedelta(days=days)
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT
+                    time_bucket('1 day', scored_at) AS period,
+                    AVG(score),
+                    MAX(score),
+                    MIN(score)
+                FROM scanner_riskscore
+                WHERE host_id = %(host_id)s
+                  AND scored_at > %(cutoff)s
+                GROUP BY 1
+                ORDER BY 1
+            """, {'host_id': str(host.id), 'cutoff': cutoff})
+
+            results = []
+            for row in cursor.fetchall():
+                results.append({
+                    'period': row[0].isoformat() if row[0] else None,
+                    'avg_score': round(row[1], 1) if row[1] else 0,
+                    'max_score': round(row[2], 1) if row[2] else 0,
+                    'min_score': round(row[3], 1) if row[3] else 0,
+                })
+
+        return Response(results)
+
 
 class DashboardSummaryView(APIView):
     def get(self, request):
