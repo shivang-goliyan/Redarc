@@ -361,3 +361,67 @@ class TestDashboardTopHosts:
         resp = auth_client.get('/api/v1/dashboard/top-hosts/')
         assert resp.status_code == 200
         assert resp.data == []
+
+
+@pytest.mark.django_db
+class TestDashboardRiskTrend:
+    @patch('scanner.views.connection')
+    def test_trend(self, mock_conn, auth_client):
+        mock_cursor = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cursor.fetchall.return_value = [
+            (timezone.now(), 72.5, 85.0, 3),
+        ]
+        resp = auth_client.get('/api/v1/dashboard/risk-trend/')
+        assert resp.status_code == 200
+        assert len(resp.data) == 1
+        assert resp.data[0]['avg_score'] == 72.5
+        assert resp.data[0]['host_count'] == 3
+
+    @patch('scanner.views.connection')
+    def test_custom_params(self, mock_conn, auth_client):
+        mock_cursor = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cursor.fetchall.return_value = []
+        resp = auth_client.get('/api/v1/dashboard/risk-trend/', {
+            'days': 7, 'bucket': '1 hour',
+        })
+        assert resp.status_code == 200
+
+    @patch('scanner.views.connection')
+    def test_invalid_bucket(self, mock_conn, auth_client):
+        mock_cursor = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cursor.fetchall.return_value = []
+        resp = auth_client.get('/api/v1/dashboard/risk-trend/', {
+            'bucket': 'DROP TABLE',
+        })
+        assert resp.status_code == 200
+
+
+@pytest.mark.django_db
+class TestHostRiskHistory:
+    @patch('scanner.views.connection')
+    def test_history(self, mock_conn, auth_client, host):
+        mock_cursor = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cursor.fetchall.return_value = [
+            (timezone.now(), 72.5, 80.0, 65.0),
+        ]
+        resp = auth_client.get(f'/api/v1/hosts/{host.id}/risk-history/')
+        assert resp.status_code == 200
+        assert len(resp.data) == 1
+        assert resp.data[0]['avg_score'] == 72.5
+        assert resp.data[0]['max_score'] == 80.0
+        assert resp.data[0]['min_score'] == 65.0
+
+    @patch('scanner.views.connection')
+    def test_custom_days(self, mock_conn, auth_client, host):
+        mock_cursor = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cursor.fetchall.return_value = []
+        resp = auth_client.get(f'/api/v1/hosts/{host.id}/risk-history/', {'days': 7})
+        assert resp.status_code == 200
+
+    @patch('scanner.views.connection')
+    def test_empty(self, mock_conn, auth_client, host):
+        mock_cursor = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cursor.fetchall.return_value = []
+        resp = auth_client.get(f'/api/v1/hosts/{host.id}/risk-history/')
+        assert resp.status_code == 200
+        assert resp.data == []
