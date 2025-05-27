@@ -1,8 +1,8 @@
-import type { FetchOptions } from 'ofetch'
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export function useApi() {
   const config = useRuntimeConfig()
-  const baseURL = config.public.apiBase
+  const baseURL = config.public.apiBase as string
 
   function getToken(): string | null {
     if (import.meta.client) {
@@ -21,11 +21,13 @@ export function useApi() {
     localStorage.removeItem('refresh_token')
   }
 
-  async function request<T>(url: string, opts: FetchOptions = {}): Promise<T> {
+  async function request<T>(
+    url: string,
+    method: HttpMethod = 'GET',
+    body?: unknown,
+  ): Promise<T> {
     const token = getToken()
-    const headers: Record<string, string> = {
-      ...(opts.headers as Record<string, string> || {}),
-    }
+    const headers: Record<string, string> = {}
 
     if (token) {
       headers['Authorization'] = `Bearer ${token}`
@@ -33,7 +35,8 @@ export function useApi() {
 
     return $fetch<T>(url, {
       baseURL,
-      ...opts,
+      method,
+      body: body as Record<string, unknown>,
       headers,
       async onResponseError({ response }) {
         if (response.status === 401) {
@@ -45,12 +48,11 @@ export function useApi() {
   }
 
   return {
-    get: <T>(url: string, opts?: FetchOptions) => request<T>(url, { ...opts, method: 'GET' }),
-    post: <T>(url: string, body?: unknown, opts?: FetchOptions) =>
-      request<T>(url, { ...opts, method: 'POST', body: body as FetchOptions['body'] }),
-    put: <T>(url: string, body?: unknown, opts?: FetchOptions) =>
-      request<T>(url, { ...opts, method: 'PUT', body: body as FetchOptions['body'] }),
-    del: <T>(url: string, opts?: FetchOptions) => request<T>(url, { ...opts, method: 'DELETE' }),
+    get: <T>(url: string) => request<T>(url, 'GET'),
+    post: <T>(url: string, body?: unknown) => request<T>(url, 'POST', body),
+    put: <T>(url: string, body?: unknown) => request<T>(url, 'PUT', body),
+    patch: <T>(url: string, body?: unknown) => request<T>(url, 'PATCH', body),
+    del: <T>(url: string) => request<T>(url, 'DELETE'),
     setTokens,
     clearTokens,
     getToken,
