@@ -47,3 +47,70 @@ export interface PaginatedResponse<T> {
   previous: string | null
   results: T[]
 }
+
+export interface DashboardSummary {
+  total_hosts: number
+  total_scans: number
+  total_cves: number
+  avg_risk_score: number
+  risk_distribution: {
+    low: number
+    medium: number
+    high: number
+    critical: number
+  }
+}
+
+export interface RiskTrendPoint {
+  period: string
+  avg_score: number
+  max_score: number
+  host_count: number
+}
+
+export interface TopHost {
+  host_id: string
+  ip_address: string
+  hostname: string | null
+  risk_score: number
+  open_port_count: number
+  top_cve: {
+    id: string
+    cvss_v3_score: number
+    description: string
+  } | null
+}
+
+export interface PortDetail {
+  port_number: number
+  protocol: string
+  state: string
+  nmap_service: string | null
+  fingerprint: {
+    service_name: string
+    service_version: string | null
+    confidence: number
+    cpe_string: string | null
+  } | null
+}
+
+export interface HostCVEDetail {
+  cve: {
+    id: string
+    description: string
+    cvss_v3_score: number
+    severity: string
+    exploit_available: boolean
+    patch_available: boolean
+  }
+  match_confidence: number
+  port_number: number
+  service_name: string | null
+}
+
+export interface RiskHistoryPoint {
+  period: string
+  avg_score: number
+  max_score: number
+  min_score: number
+}
