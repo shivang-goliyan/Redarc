@@ -1,7 +1,7 @@
 <template>
   <div class="dark">
-    <div class="min-h-screen bg-surface text-gray-100">
+    <NuxtLayout>
       <NuxtPage />
-    </div>
+    </NuxtLayout>
   </div>
 </template>
