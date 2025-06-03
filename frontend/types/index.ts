@@ -140,3 +140,17 @@ export interface RiskScoreDetail {
   scored_at: string
 }
 
+export interface ScanDetailHost {
+  host_id: string
+  ip_address: string
+  hostname: string | null
+  is_up: boolean
+  port_count: number
+  risk_score: number | null
+  cve_count: number
+}
+
+export interface ScanDetail extends Scan {
+  hosts: ScanDetailHost[]
+}
+
