@@ -114,3 +114,29 @@ export interface RiskHistoryPoint {
   max_score: number
   min_score: number
 }
+
+export interface RiskFactors {
+  cvss_base: number | null
+  exploit_available: boolean
+  patch_available: boolean
+  exposure_multiplier: number
+  service_type: string
+  service_weight: number
+  data_sensitivity: number
+  bayesian_prior: number | null
+  bayesian_posterior: number
+}
+
+export interface RiskScoreDetail {
+  id: string
+  host: string
+  host_ip: string
+  scan: string
+  score: number
+  p_exploitable: number
+  p_impact: number
+  factors: RiskFactors
+  prior_score: number | null
+  scored_at: string
+}
+
