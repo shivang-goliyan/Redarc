@@ -87,13 +87,26 @@ class ScanHostSummarySerializer(serializers.ModelSerializer):
     ip_address = serializers.IPAddressField(source='host.ip_address')
     hostname = serializers.CharField(source='host.hostname', allow_null=True)
     port_count = serializers.SerializerMethodField()
+    risk_score = serializers.SerializerMethodField()
+    cve_count = serializers.SerializerMethodField()
 
     class Meta:
         model = ScanHost
-        fields = ['host_id', 'ip_address', 'hostname', 'is_up', 'port_count']
+        fields = ['host_id', 'ip_address', 'hostname', 'is_up', 'port_count', 'risk_score', 'cve_count']
 
     def get_port_count(self, obj: ScanHost) -> int:
         return obj.ports.count()
+
+    def get_risk_score(self, obj: ScanHost):
+        score = RiskScore.objects.filter(
+            host=obj.host, scan=obj.scan,
+        ).values_list('score', flat=True).first()
+        return round(score, 1) if score is not None else None
+
+    def get_cve_count(self, obj: ScanHost) -> int:
+        return HostCVE.objects.filter(
+            fingerprint__port__scan_host=obj,
+        ).count()
 
 
 class ScanDetailSerializer(serializers.ModelSerializer):
