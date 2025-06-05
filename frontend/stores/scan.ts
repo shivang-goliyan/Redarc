@@ -1,16 +1,17 @@
 import { defineStore } from 'pinia'
-import type { Scan, PaginatedResponse } from '~/types'
+import type { Scan, ScanDetail, PaginatedResponse } from '~/types'
 
 interface ScanFilters {
   status?: string
   target?: string
+  search?: string
   page?: number
 }
 
 export const useScanStore = defineStore('scan', {
   state: () => ({
     scans: [] as Scan[],
-    currentScan: null as Scan | null,
+    currentScan: null as ScanDetail | null,
     loading: false,
     total: 0,
   }),
@@ -23,6 +24,7 @@ export const useScanStore = defineStore('scan', {
         const params = new URLSearchParams()
         if (filters.status) params.set('status', filters.status)
         if (filters.target) params.set('target', filters.target)
+        if (filters.search) params.set('search', filters.search)
         if (filters.page) params.set('page', String(filters.page))
         const qs = params.toString()
         const data = await api.get<PaginatedResponse<Scan>>(
@@ -42,7 +44,7 @@ export const useScanStore = defineStore('scan', {
 
     async fetchScanDetail(id: string) {
       const api = useApi()
-      this.currentScan = await api.get<Scan>(`/scanner/scans/${id}/`)
+      this.currentScan = await api.get<ScanDetail>(`/scanner/scans/${id}/`)
       return this.currentScan
     },
   },
