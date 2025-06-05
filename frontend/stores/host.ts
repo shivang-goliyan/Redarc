@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import type { Host, PortDetail, HostCVEDetail, RiskHistoryPoint } from '~/types'
+import type { Host, PortDetail, HostCVEDetail, RiskHistoryPoint, RiskScoreDetail } from '~/types'
 
 export const useHostStore = defineStore('host', {
   state: () => ({
-    host: null as (Host & { latest_risk_score?: number }) | null,
+    host: null as (Host & { latest_risk_score?: RiskScoreDetail | null }) | null,
     ports: [] as PortDetail[],
     cves: [] as HostCVEDetail[],
     riskHistory: [] as RiskHistoryPoint[],
@@ -15,7 +15,7 @@ export const useHostStore = defineStore('host', {
       this.loading = true
       try {
         const api = useApi()
-        this.host = await api.get<Host & { latest_risk_score?: number }>(
+        this.host = await api.get<Host & { latest_risk_score?: RiskScoreDetail | null }>(
           `/scanner/hosts/${id}/`,
         )
       } finally {
@@ -41,6 +41,14 @@ export const useHostStore = defineStore('host', {
       const api = useApi()
       this.riskHistory = await api.get<RiskHistoryPoint[]>(
         `/scanner/hosts/${hostId}/risk-history/?days=${days}`,
+      )
+    },
+
+    async updateHost(id: string, data: { exposure?: string; data_sensitivity?: number }) {
+      const api = useApi()
+      this.host = await api.patch<Host & { latest_risk_score?: RiskScoreDetail | null }>(
+        `/scanner/hosts/${id}/`,
+        data,
       )
     },
   },
