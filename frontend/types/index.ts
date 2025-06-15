@@ -170,3 +170,22 @@ export interface ComparisonSummary {
   risk_delta: number
 }
 
+export interface ComparisonPortOpened {
+  port: number
+  protocol: string
+  service: string | null
+}
+
+export interface ComparisonPortClosed {
+  port: number
+  protocol: string
+}
+
+export interface ComparisonVersionChange {
+  port: number
+  protocol: string
+  service: string | null
+  old_version: string | null
+  new_version: string | null
+}
+
