@@ -154,3 +154,19 @@ export interface ScanDetail extends Scan {
   hosts: ScanDetailHost[]
 }
 
+export interface ComparisonScanRef {
+  id: string
+  name: string | null
+  created_at: string
+}
+
+export interface ComparisonSummary {
+  hosts_added: number
+  hosts_removed: number
+  ports_opened: number
+  ports_closed: number
+  new_cves: number
+  resolved_cves: number
+  risk_delta: number
+}
+
