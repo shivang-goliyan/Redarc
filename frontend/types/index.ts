@@ -189,3 +189,30 @@ export interface ComparisonVersionChange {
   new_version: string | null
 }
 
+export interface ComparisonHostChange {
+  ip_address: string
+  hostname: string | null
+  host_id: string
+  ports_opened: ComparisonPortOpened[]
+  ports_closed: ComparisonPortClosed[]
+  version_changes: ComparisonVersionChange[]
+  new_cves: string[]
+  resolved_cves: string[]
+  risk_delta: number | null
+}
+
+export interface ComparisonHostRef {
+  ip_address: string
+  hostname: string | null
+  host_id: string
+}
+
+export interface ScanComparison {
+  scan_a: ComparisonScanRef
+  scan_b: ComparisonScanRef
+  summary: ComparisonSummary
+  hosts_added: ComparisonHostRef[]
+  hosts_removed: ComparisonHostRef[]
+  changes: ComparisonHostChange[]
+}
+
