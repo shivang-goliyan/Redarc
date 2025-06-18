@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { Scan, ScanDetail, PaginatedResponse } from '~/types'
+import type { Scan, ScanDetail, ScanComparison, PaginatedResponse } from '~/types'
 
 interface ScanFilters {
   status?: string
@@ -12,6 +12,7 @@ export const useScanStore = defineStore('scan', {
   state: () => ({
     scans: [] as Scan[],
     currentScan: null as ScanDetail | null,
+    comparison: null as ScanComparison | null,
     loading: false,
     total: 0,
   }),
