@@ -48,5 +48,13 @@ export const useScanStore = defineStore('scan', {
       this.currentScan = await api.get<ScanDetail>(`/scanner/scans/${id}/`)
       return this.currentScan
     },
+
+    async fetchComparison(scanA: string, scanB: string) {
+      const api = useApi()
+      this.comparison = await api.get<ScanComparison>(
+        `/scanner/scans/compare/?scan_a=${scanA}&scan_b=${scanB}`,
+      )
+      return this.comparison
+    },
   },
 })
