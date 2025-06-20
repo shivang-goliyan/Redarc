@@ -92,5 +92,88 @@ function riskDeltaBg(delta: number): string {
       <GitCompareArrows class="h-6 w-6 text-accent" />
       <h2 class="text-lg font-semibold text-gray-100">Compare Scans</h2>
     </div>
+
+    <!-- Selector panel -->
+    <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-5 space-y-4">
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-gray-500">Target</label>
+          <select
+            v-model="selectedTarget"
+            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 focus:border-accent focus:outline-none"
+          >
+            <option value="">Select target...</option>
+            <option
+              v-for="t in targetStore.targets"
+              :key="t.id"
+              :value="t.id"
+            >
+              {{ t.name }}
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-gray-500">Scan A (baseline)</label>
+          <select
+            v-model="scanA"
+            :disabled="!selectedTarget || loadingScans"
+            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 focus:border-accent focus:outline-none disabled:opacity-40"
+          >
+            <option value="">Select scan...</option>
+            <option
+              v-for="s in targetScans"
+              :key="s.id"
+              :value="s.id"
+              :disabled="s.id === scanB"
+            >
+              {{ s.name || 'Untitled' }} &mdash; {{ fmtDate(s.created_at) }}
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-gray-500">Scan B (latest)</label>
+          <select
+            v-model="scanB"
+            :disabled="!selectedTarget || loadingScans"
+            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 focus:border-accent focus:outline-none disabled:opacity-40"
+          >
+            <option value="">Select scan...</option>
+            <option
+              v-for="s in targetScans"
+              :key="s.id"
+              :value="s.id"
+              :disabled="s.id === scanA"
+            >
+              {{ s.name || 'Untitled' }} &mdash; {{ fmtDate(s.created_at) }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button
+          :disabled="!canCompare || loading"
+          class="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed"
+          @click="runComparison"
+        >
+          <GitCompareArrows class="h-4 w-4" />
+          Compare
+        </button>
+        <span v-if="loading" class="flex items-center gap-2 text-sm text-gray-500">
+          <span class="h-4 w-4 animate-spin rounded-full border-2 border-gray-600 border-t-accent" />
+          Comparing...
+        </span>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div
+      v-if="error"
+      class="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-400"
+    >
+      {{ error }}
+    </div>
   </div>
 </template>
