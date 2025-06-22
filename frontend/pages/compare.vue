@@ -175,5 +175,91 @@ function riskDeltaBg(delta: number): string {
     >
       {{ error }}
     </div>
+
+    <!-- Results -->
+    <template v-if="comparison">
+      <!-- Summary bar -->
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <Plus class="h-3.5 w-3.5 text-risk-critical" />
+            Hosts added
+          </div>
+          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
+            {{ comparison.summary.hosts_added }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <Minus class="h-3.5 w-3.5 text-risk-low" />
+            Hosts removed
+          </div>
+          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
+            {{ comparison.summary.hosts_removed }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <ArrowUpRight class="h-3.5 w-3.5 text-risk-critical" />
+            Ports opened
+          </div>
+          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
+            {{ comparison.summary.ports_opened }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <ArrowDownRight class="h-3.5 w-3.5 text-risk-low" />
+            Ports closed
+          </div>
+          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
+            {{ comparison.summary.ports_closed }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <Bug class="h-3.5 w-3.5 text-risk-critical" />
+            New CVEs
+          </div>
+          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
+            {{ comparison.summary.new_cves }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <ShieldCheck class="h-3.5 w-3.5 text-risk-low" />
+            Resolved CVEs
+          </div>
+          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
+            {{ comparison.summary.resolved_cves }}
+          </p>
+        </div>
+
+        <!-- Risk delta -->
+        <div
+          :class="[
+            'rounded-xl border p-4',
+            riskDeltaBg(comparison.summary.risk_delta),
+          ]"
+        >
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">
+            <component
+              :is="comparison.summary.risk_delta > 0 ? TrendingUp : TrendingDown"
+              class="h-3.5 w-3.5"
+              :class="riskDeltaColor(comparison.summary.risk_delta)"
+            />
+            Risk delta
+          </div>
+          <p
+            :class="[
+              'mt-1 text-2xl font-bold tabular-nums',
+              riskDeltaColor(comparison.summary.risk_delta),
+            ]"
+          >
+            {{ comparison.summary.risk_delta > 0 ? '+' : '' }}{{ comparison.summary.risk_delta }}
+          </p>
+        </div>
+      </div>
+    </template>
   </div>
 </template>
