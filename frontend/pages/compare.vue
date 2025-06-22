@@ -260,6 +260,65 @@ function riskDeltaBg(delta: number): string {
           </p>
         </div>
       </div>
+
+      <!-- Hosts added -->
+      <div v-if="comparison.hosts_added.length" class="rounded-xl border border-gray-800/60 bg-surface-raised">
+        <div class="px-5 py-4 flex items-center gap-2">
+          <Plus class="h-4 w-4 text-risk-critical" />
+          <h3 class="text-sm font-medium text-gray-300">New Hosts</h3>
+          <span class="text-xs text-gray-600">({{ comparison.hosts_added.length }})</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-t border-gray-800/60 text-left text-xs text-gray-500">
+                <th class="px-5 py-2.5 font-medium">IP Address</th>
+                <th class="px-5 py-2.5 font-medium">Hostname</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="h in comparison.hosts_added"
+                :key="h.host_id"
+                class="border-t border-gray-800/40 cursor-pointer transition-colors hover:bg-surface-overlay/50"
+                @click="router.push(`/hosts/${h.host_id}`)"
+              >
+                <td class="px-5 py-3 font-mono text-risk-critical">{{ h.ip_address }}</td>
+                <td class="px-5 py-3 text-gray-400">{{ h.hostname || '\u2014' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Hosts removed -->
+      <div v-if="comparison.hosts_removed.length" class="rounded-xl border border-gray-800/60 bg-surface-raised">
+        <div class="px-5 py-4 flex items-center gap-2">
+          <Minus class="h-4 w-4 text-risk-low" />
+          <h3 class="text-sm font-medium text-gray-300">Removed Hosts</h3>
+          <span class="text-xs text-gray-600">({{ comparison.hosts_removed.length }})</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-t border-gray-800/60 text-left text-xs text-gray-500">
+                <th class="px-5 py-2.5 font-medium">IP Address</th>
+                <th class="px-5 py-2.5 font-medium">Hostname</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="h in comparison.hosts_removed"
+                :key="h.host_id"
+                class="border-t border-gray-800/40"
+              >
+                <td class="px-5 py-3 font-mono text-gray-500 line-through">{{ h.ip_address }}</td>
+                <td class="px-5 py-3 text-gray-600 line-through">{{ h.hostname || '\u2014' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </template>
   </div>
 </template>
