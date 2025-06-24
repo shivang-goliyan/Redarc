@@ -319,6 +319,84 @@ function riskDeltaBg(delta: number): string {
           </table>
         </div>
       </div>
+
+      <!-- Per-host changes -->
+      <div v-if="comparison.changes.length" class="space-y-4">
+        <h3 class="text-sm font-medium text-gray-400">Changes by Host</h3>
+
+        <div
+          v-for="host in comparison.changes"
+          :key="host.host_id"
+          class="rounded-xl border border-gray-800/60 bg-surface-raised"
+        >
+          <!-- Host header -->
+          <div class="flex items-center justify-between px-5 py-4 border-b border-gray-800/40">
+            <div class="flex items-center gap-3">
+              <Server class="h-4 w-4 text-gray-500" />
+              <span
+                class="font-mono text-sm text-gray-200 cursor-pointer hover:text-accent transition-colors"
+                @click="router.push(`/hosts/${host.host_id}`)"
+              >
+                {{ host.ip_address }}
+              </span>
+              <span v-if="host.hostname" class="text-xs text-gray-500">{{ host.hostname }}</span>
+            </div>
+            <span
+              v-if="host.risk_delta !== null"
+              :class="[
+                'rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
+                host.risk_delta > 0 ? 'bg-risk-critical/15 text-risk-critical' : host.risk_delta < 0 ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-700/50 text-gray-500',
+              ]"
+            >
+              {{ host.risk_delta > 0 ? '+' : '' }}{{ host.risk_delta }}
+            </span>
+          </div>
+
+          <div class="divide-y divide-gray-800/30 text-sm">
+            <!-- Ports opened -->
+            <div
+              v-for="p in host.ports_opened"
+              :key="`open-${p.port}-${p.protocol}`"
+              class="flex items-center gap-3 px-5 py-2.5"
+            >
+              <ArrowUpRight class="h-4 w-4 shrink-0 text-risk-critical" />
+              <span class="text-gray-300">
+                Port <span class="font-mono">{{ p.port }}/{{ p.protocol }}</span> opened
+              </span>
+              <span v-if="p.service" class="text-xs text-gray-500">{{ p.service }}</span>
+            </div>
+
+            <!-- Ports closed -->
+            <div
+              v-for="p in host.ports_closed"
+              :key="`close-${p.port}-${p.protocol}`"
+              class="flex items-center gap-3 px-5 py-2.5"
+            >
+              <ArrowDownRight class="h-4 w-4 shrink-0 text-risk-low" />
+              <span class="text-gray-300">
+                Port <span class="font-mono">{{ p.port }}/{{ p.protocol }}</span> closed
+              </span>
+            </div>
+
+            <!-- Version changes -->
+            <div
+              v-for="v in host.version_changes"
+              :key="`ver-${v.port}-${v.protocol}`"
+              class="flex items-center gap-3 px-5 py-2.5"
+            >
+              <RefreshCw class="h-4 w-4 shrink-0 text-risk-medium" />
+              <span class="text-gray-300">
+                <span class="font-mono">{{ v.port }}/{{ v.protocol }}</span>
+                <span v-if="v.service" class="text-gray-500"> ({{ v.service }})</span>
+                &nbsp;
+                <span class="text-gray-500">{{ v.old_version || '?' }}</span>
+                <span class="text-gray-600 mx-1">&rarr;</span>
+                <span class="text-risk-medium">{{ v.new_version || '?' }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
   </div>
 </template>
