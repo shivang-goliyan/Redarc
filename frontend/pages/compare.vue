@@ -394,9 +394,58 @@ function riskDeltaBg(delta: number): string {
                 <span class="text-risk-medium">{{ v.new_version || '?' }}</span>
               </span>
             </div>
+
+            <!-- New CVEs -->
+            <div
+              v-for="cve in host.new_cves"
+              :key="`new-${cve}`"
+              class="flex items-center gap-3 px-5 py-2.5"
+            >
+              <ShieldAlert class="h-4 w-4 shrink-0 text-risk-critical" />
+              <span class="rounded-md bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-400">
+                {{ cve }}
+              </span>
+              <span class="text-xs text-gray-500">new</span>
+            </div>
+
+            <!-- Resolved CVEs -->
+            <div
+              v-for="cve in host.resolved_cves"
+              :key="`resolved-${cve}`"
+              class="flex items-center gap-3 px-5 py-2.5"
+            >
+              <ShieldCheck class="h-4 w-4 shrink-0 text-risk-low" />
+              <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-400 line-through">
+                {{ cve }}
+              </span>
+              <span class="text-xs text-gray-500">resolved</span>
+            </div>
           </div>
         </div>
       </div>
+
+      <!-- No changes -->
+      <div
+        v-if="!comparison.hosts_added.length && !comparison.hosts_removed.length && !comparison.changes.length"
+        class="rounded-xl border border-gray-800/60 bg-surface-raised p-8 text-center"
+      >
+        <ShieldCheck class="mx-auto h-8 w-8 text-risk-low" />
+        <p class="mt-2 text-sm text-gray-400">No differences found between these scans.</p>
+      </div>
     </template>
+
+    <!-- No comparison yet -->
+    <div
+      v-if="!comparison && !loading && !error"
+      class="rounded-xl border border-gray-800/60 bg-surface-raised p-8 text-center"
+    >
+      <GitCompareArrows class="mx-auto h-10 w-10 text-gray-600" />
+      <p class="mt-3 text-sm text-gray-400">
+        Select a target and two completed scans to see what changed between them.
+      </p>
+      <p class="mt-1 text-xs text-gray-600">
+        Hosts added or removed, ports opened or closed, version changes, new CVEs, and risk score deltas.
+      </p>
+    </div>
   </div>
 </template>
