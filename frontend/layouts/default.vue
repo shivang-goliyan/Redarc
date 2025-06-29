@@ -3,6 +3,7 @@ import {
   Shield,
   LayoutDashboard,
   Radar,
+  GitCompareArrows,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +16,7 @@ const route = useRoute()
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/scans', label: 'Scans', icon: Radar },
+  { to: '/compare', label: 'Compare', icon: GitCompareArrows },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -23,6 +25,7 @@ const pageTitle = computed(() => {
   if (name === 'index') return 'Dashboard'
   if (name?.startsWith('scans')) return 'Scans'
   if (name?.startsWith('hosts')) return 'Hosts'
+  if (name === 'compare') return 'Compare'
   if (name === 'settings') return 'Settings'
   return 'Redarc'
 })
