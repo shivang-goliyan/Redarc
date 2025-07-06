@@ -27,7 +27,6 @@ const isRunning = computed(() => scan.value?.status === 'running' || scan.value?
 const isCompleted = computed(() => scan.value?.status === 'completed')
 const isFailed = computed(() => scan.value?.status === 'failed')
 
-// WebSocket for live progress
 const { connected, error: wsError, progress, connect, disconnect } = useScanSocket(scanId, {
   onCompleted() {
     loadScan()
@@ -105,9 +104,20 @@ function duration(): string {
       </div>
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center py-16">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-accent" />
-    </div>
+    <!-- Loading skeleton -->
+    <template v-if="loading">
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div
+          v-for="i in 4"
+          :key="i"
+          class="rounded-xl border border-gray-800/60 bg-surface-raised p-4 animate-pulse"
+        >
+          <div class="h-3 w-12 rounded bg-gray-800" />
+          <div class="mt-2 h-6 w-16 rounded bg-gray-800" />
+        </div>
+      </div>
+      <CommonSkeletonLoader variant="row" :count="5" />
+    </template>
 
     <template v-else-if="scan">
       <!-- Stats row -->
