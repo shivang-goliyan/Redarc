@@ -7,6 +7,7 @@ const store = useHostStore()
 
 const hostId = route.params.id as string
 const loading = ref(true)
+const error = ref(false)
 const activeTab = ref<'ports' | 'cves' | 'history'>('ports')
 
 onMounted(async () => {
@@ -18,7 +19,7 @@ onMounted(async () => {
       store.fetchRiskHistory(hostId),
     ])
   } catch {
-    // quiet
+    error.value = true
   } finally {
     loading.value = false
   }
@@ -84,8 +85,31 @@ const tabs = [
       </div>
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center py-16">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-accent" />
+    <!-- Loading skeleton -->
+    <template v-if="loading">
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div
+          v-for="i in 4"
+          :key="i"
+          class="rounded-xl border border-gray-800/60 bg-surface-raised p-4 animate-pulse"
+        >
+          <div class="h-3 w-16 rounded bg-gray-800" />
+          <div class="mt-3 h-8 w-20 rounded bg-gray-800" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <CommonSkeletonLoader variant="chart" />
+        <CommonSkeletonLoader variant="chart" />
+      </div>
+      <CommonSkeletonLoader variant="row" :count="4" />
+    </template>
+
+    <!-- Error -->
+    <div
+      v-else-if="error"
+      class="rounded-xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm text-red-400"
+    >
+      Failed to load host data. It may have been removed or the backend is unreachable.
     </div>
 
     <template v-else-if="host">
