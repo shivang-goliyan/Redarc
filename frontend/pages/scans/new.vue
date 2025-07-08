@@ -11,41 +11,63 @@ const scanName = ref('')
 const submitting = ref(false)
 const error = ref<string | null>(null)
 
-// new target fields
 const newName = ref('')
 const newTarget = ref('')
 const newPortRange = ref('1-1024')
+
+const fieldErrors = reactive<Record<string, string>>({})
 
 onMounted(() => {
   targetStore.fetchTargets()
 })
 
+function validateFields(): boolean {
+  // clear previous
+  Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
+
+  if (mode.value === 'new') {
+    if (!newName.value.trim()) {
+      fieldErrors.newName = 'Name is required'
+    }
+    if (!newTarget.value.trim()) {
+      fieldErrors.newTarget = 'Target is required'
+    } else {
+      const t = newTarget.value.trim()
+      const ipv4 = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(\/\d{1,2})?$/
+      const hostname = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+      if (!ipv4.test(t) && !hostname.test(t)) {
+        fieldErrors.newTarget = 'Enter a valid IP, CIDR range, or hostname'
+      }
+    }
+    if (newPortRange.value.trim() && !/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(newPortRange.value.trim())) {
+      fieldErrors.newPortRange = 'Invalid port range (e.g. 1-1024 or 80,443)'
+    }
+  } else {
+    if (!selectedTarget.value) {
+      fieldErrors.selectedTarget = 'Select a target'
+    }
+  }
+
+  return Object.keys(fieldErrors).length === 0
+}
+
 async function submit() {
   error.value = null
+
+  if (!validateFields()) return
+
   submitting.value = true
 
   try {
     let targetId = selectedTarget.value
 
     if (mode.value === 'new') {
-      if (!newName.value.trim() || !newTarget.value.trim()) {
-        error.value = 'Name and target are required'
-        submitting.value = false
-        return
-      }
-
       const created = await targetStore.createTarget({
         name: newName.value.trim(),
         target: newTarget.value.trim(),
         port_range: newPortRange.value || undefined,
       })
       targetId = created.id
-    }
-
-    if (!targetId) {
-      error.value = 'Select a target'
-      submitting.value = false
-      return
     }
 
     const scan = await scanStore.createScan({
@@ -107,7 +129,10 @@ async function submit() {
         <div class="relative">
           <select
             v-model="selectedTarget"
-            class="w-full appearance-none rounded-lg border border-gray-700 bg-surface px-3 py-2 pr-8 text-sm text-gray-200 focus:border-accent focus:outline-none"
+            :class="[
+              'w-full appearance-none rounded-lg border bg-surface px-3 py-2 pr-8 text-sm text-gray-200 focus:border-accent focus:outline-none',
+              fieldErrors.selectedTarget ? 'border-red-500/60' : 'border-gray-700',
+            ]"
           >
             <option value="" disabled>Select a target</option>
             <option
@@ -120,6 +145,7 @@ async function submit() {
           </select>
           <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
         </div>
+        <p v-if="fieldErrors.selectedTarget" class="mt-1 text-xs text-red-400">{{ fieldErrors.selectedTarget }}</p>
       </div>
 
       <!-- New target -->
@@ -130,8 +156,12 @@ async function submit() {
             v-model="newName"
             type="text"
             placeholder="Production servers"
-            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 placeholder:text-gray-600 focus:border-accent focus:outline-none"
+            :class="[
+              'w-full rounded-lg border bg-surface px-3 py-2 text-sm text-gray-200 placeholder:text-gray-600 focus:border-accent focus:outline-none',
+              fieldErrors.newName ? 'border-red-500/60' : 'border-gray-700',
+            ]"
           />
+          <p v-if="fieldErrors.newName" class="mt-1 text-xs text-red-400">{{ fieldErrors.newName }}</p>
         </div>
         <div>
           <label class="mb-1.5 block text-xs text-gray-500">IP / CIDR / Hostname</label>
@@ -139,8 +169,12 @@ async function submit() {
             v-model="newTarget"
             type="text"
             placeholder="192.168.1.0/24"
-            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 placeholder:text-gray-600 focus:border-accent focus:outline-none"
+            :class="[
+              'w-full rounded-lg border bg-surface px-3 py-2 text-sm text-gray-200 placeholder:text-gray-600 focus:border-accent focus:outline-none',
+              fieldErrors.newTarget ? 'border-red-500/60' : 'border-gray-700',
+            ]"
           />
+          <p v-if="fieldErrors.newTarget" class="mt-1 text-xs text-red-400">{{ fieldErrors.newTarget }}</p>
         </div>
         <div>
           <label class="mb-1.5 block text-xs text-gray-500">Port Range</label>
@@ -148,8 +182,12 @@ async function submit() {
             v-model="newPortRange"
             type="text"
             placeholder="1-1024"
-            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 placeholder:text-gray-600 focus:border-accent focus:outline-none"
+            :class="[
+              'w-full rounded-lg border bg-surface px-3 py-2 text-sm text-gray-200 placeholder:text-gray-600 focus:border-accent focus:outline-none',
+              fieldErrors.newPortRange ? 'border-red-500/60' : 'border-gray-700',
+            ]"
           />
+          <p v-if="fieldErrors.newPortRange" class="mt-1 text-xs text-red-400">{{ fieldErrors.newPortRange }}</p>
         </div>
       </div>
 
