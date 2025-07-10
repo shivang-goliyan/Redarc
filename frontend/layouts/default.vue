@@ -8,9 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-vue-next'
 
 const collapsed = ref(false)
+const mobileOpen = ref(false)
 const route = useRoute()
 
 const navItems = [
@@ -34,14 +37,28 @@ function isActive(path: string): boolean {
   if (path === '/') return route.path === '/'
   return route.path.startsWith(path)
 }
+
+watch(() => route.path, () => {
+  mobileOpen.value = false
+})
 </script>
 
 <template>
   <div class="flex h-screen overflow-hidden bg-surface text-gray-100">
+    <!-- Mobile overlay -->
+    <div
+      v-if="mobileOpen"
+      class="fixed inset-0 z-30 bg-black/60 lg:hidden"
+      @click="mobileOpen = false"
+    />
+
+    <!-- Sidebar -->
     <aside
       :class="[
         collapsed ? 'w-16' : 'w-60',
         'flex flex-col border-r border-gray-800/60 bg-surface transition-all duration-200',
+        'fixed inset-y-0 left-0 z-40 lg:relative',
+        mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
       ]"
     >
       <div class="flex h-14 items-center gap-2 px-4 border-b border-gray-800/60">
@@ -52,6 +69,12 @@ function isActive(path: string): boolean {
         >
           Redarc
         </span>
+        <button
+          class="ml-auto lg:hidden text-gray-400 hover:text-gray-200"
+          @click="mobileOpen = false"
+        >
+          <X class="h-5 w-5" />
+        </button>
       </div>
 
       <nav class="flex-1 py-3 space-y-0.5 px-2">
@@ -71,7 +94,7 @@ function isActive(path: string): boolean {
         </NuxtLink>
       </nav>
 
-      <div class="border-t border-gray-800/60 p-2">
+      <div class="border-t border-gray-800/60 p-2 hidden lg:block">
         <button
           class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-surface-raised hover:text-gray-200 transition-colors"
           @click="collapsed = !collapsed"
@@ -86,8 +109,16 @@ function isActive(path: string): boolean {
     </aside>
 
     <div class="flex flex-1 flex-col overflow-hidden">
-      <header class="flex h-14 items-center justify-between border-b border-gray-800/60 px-6">
-        <h1 class="text-lg font-semibold">{{ pageTitle }}</h1>
+      <header class="flex h-14 items-center justify-between border-b border-gray-800/60 px-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <button
+            class="rounded-lg p-1.5 text-gray-400 hover:bg-surface-raised hover:text-gray-200 transition-colors lg:hidden"
+            @click="mobileOpen = true"
+          >
+            <Menu class="h-5 w-5" />
+          </button>
+          <h1 class="text-lg font-semibold">{{ pageTitle }}</h1>
+        </div>
         <button
           class="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-200 transition-colors"
         >
@@ -98,7 +129,7 @@ function isActive(path: string): boolean {
         </button>
       </header>
 
-      <main class="flex-1 overflow-y-auto p-6">
+      <main class="flex-1 overflow-y-auto p-4 sm:p-6">
         <slot />
       </main>
     </div>
