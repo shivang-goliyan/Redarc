@@ -22,46 +22,122 @@ SERVICES = [
     (25, 'tcp', 'smtp', 'Postfix', None, None, 'banner'),
     (53, 'udp', 'domain', 'dnsmasq', '2.89', 'cpe:/a:thekelleys:dnsmasq:2.89', 'probe'),
     (9090, 'tcp', 'http', 'Prometheus', '2.48.0', None, 'probe'),
+    (9200, 'tcp', 'http', 'Elasticsearch', '8.11.3', 'cpe:/a:elastic:elasticsearch:8.11.3', 'probe'),
+    (27017, 'tcp', 'mongodb', 'MongoDB', '7.0.4', 'cpe:/a:mongodb:mongodb:7.0.4', 'probe'),
 ]
 
 CVES = [
-    ('CVE-2023-44487', 'HTTP/2 rapid reset attack', 7.5, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H', 'HIGH', True, True,
+    ('CVE-2023-44487', 'HTTP/2 rapid reset attack', 7.5,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H', 'HIGH', True, True,
      ['cpe:/a:f5:nginx', 'cpe:/a:apache:http_server']),
-    ('CVE-2023-38408', 'OpenSSH PKCS#11 remote code execution', 9.8, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 'CRITICAL', True, False,
+    ('CVE-2023-38408', 'OpenSSH PKCS#11 remote code execution', 9.8,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 'CRITICAL', True, False,
      ['cpe:/a:openbsd:openssh']),
-    ('CVE-2023-22008', 'MySQL server optimizer vulnerability', 4.9, 'CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:N/A:H', 'MEDIUM', False, True,
+    ('CVE-2023-22008', 'MySQL server optimizer vulnerability', 4.9,
+     'CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:N/A:H', 'MEDIUM', False, True,
      ['cpe:/a:oracle:mysql']),
-    ('CVE-2023-45145', 'Redis unix socket race condition', 3.6, 'CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N', 'LOW', False, True,
+    ('CVE-2023-45145', 'Redis unix socket race condition', 3.6,
+     'CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N', 'LOW', False, True,
      ['cpe:/a:redis:redis']),
-    ('CVE-2023-31122', 'Apache mod_macro out-of-bounds read', 7.5, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N', 'HIGH', False, True,
+    ('CVE-2023-31122', 'Apache mod_macro out-of-bounds read', 7.5,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N', 'HIGH', False, True,
      ['cpe:/a:apache:http_server']),
-    ('CVE-2023-5868', 'PostgreSQL aggregate function memory disclosure', 4.3, 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N', 'MEDIUM', False, True,
+    ('CVE-2023-5868', 'PostgreSQL aggregate function memory disclosure', 4.3,
+     'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N', 'MEDIUM', False, True,
      ['cpe:/a:postgresql:postgresql']),
-    ('CVE-2023-28432', 'MinIO information disclosure', 7.5, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N', 'HIGH', True, True,
+    ('CVE-2023-28432', 'MinIO information disclosure', 7.5,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N', 'HIGH', True, True,
      ['cpe:/a:minio:minio']),
-    ('CVE-2023-50164', 'Apache Struts path traversal', 9.8, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 'CRITICAL', True, False,
+    ('CVE-2023-50164', 'Apache Struts path traversal', 9.8,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 'CRITICAL', True, False,
      ['cpe:/a:apache:struts']),
+    ('CVE-2023-46604', 'Apache ActiveMQ RCE', 10.0,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H', 'CRITICAL', True, False,
+     ['cpe:/a:apache:activemq']),
+    ('CVE-2023-36845', 'MongoDB server crash on malformed BSON', 7.5,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H', 'HIGH', False, False,
+     ['cpe:/a:mongodb:mongodb']),
+    ('CVE-2023-31419', 'Elasticsearch stack overflow via regex', 7.5,
+     'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H', 'HIGH', True, True,
+     ['cpe:/a:elastic:elasticsearch']),
 ]
 
 
-HOST_PROFILES = [
-    # (ip, hostname, os, exposure, sensitivity, services_indices)
-    ('192.168.1.1', 'gw-office.local', 'Linux 5.15', 'internal', 0.3, [0, 1, 4]),
-    ('192.168.1.10', 'web-prod-01.local', 'Ubuntu 22.04', 'internet', 0.8, [0, 1, 2]),
-    ('192.168.1.11', 'web-prod-02.local', 'Ubuntu 22.04', 'internet', 0.8, [0, 1, 2]),
-    ('192.168.1.20', 'db-master.local', 'Debian 12', 'internal', 0.95, [3, 6]),
-    ('192.168.1.21', 'db-replica.local', 'Debian 12', 'internal', 0.9, [6]),
-    ('192.168.1.30', 'cache-01.local', 'Alpine Linux', 'internal', 0.4, [4]),
-    ('192.168.1.50', 'monitor.local', 'CentOS 9', 'internal', 0.3, [9, 0]),
-    ('10.0.1.5', 'dmz-lb.corp', 'Linux 6.1', 'internet', 0.7, [0, 1, 5]),
-    ('10.0.1.10', 'dmz-app-01.corp', 'Ubuntu 22.04', 'internet', 0.85, [0, 1, 2, 5]),
-    ('10.0.1.11', 'dmz-app-02.corp', 'Ubuntu 22.04', 'internet', 0.85, [0, 1, 2]),
-    ('10.0.1.20', 'dmz-mail.corp', 'Debian 12', 'internet', 0.6, [7, 2]),
-    ('10.0.1.30', 'dmz-dns.corp', 'Alpine Linux', 'internal', 0.5, [8]),
-    ('10.0.1.40', 'dmz-db.corp', 'Debian 12', 'internal', 0.9, [3, 6]),
-    ('192.168.1.100', 'dev-box.local', 'Fedora 39', 'internal', 0.2, [0, 2, 3, 4]),
-    ('192.168.1.200', 'printer.local', 'Embedded', 'internal', 0.1, [0]),
+# Each profile: (ip, hostname, os, exposure, sensitivity, service_indices)
+# service_indices vary per scan to create evolution stories
+HOST_PROFILES_BASE = [
+    ('192.168.1.1', 'gw-office.local', 'Linux 5.15', 'internal', 0.3),
+    ('192.168.1.10', 'web-prod-01.local', 'Ubuntu 22.04', 'internet', 0.8),
+    ('192.168.1.11', 'web-prod-02.local', 'Ubuntu 22.04', 'internet', 0.8),
+    ('192.168.1.20', 'db-master.local', 'Debian 12', 'internal', 0.95),
+    ('192.168.1.21', 'db-replica.local', 'Debian 12', 'internal', 0.9),
+    ('192.168.1.30', 'cache-01.local', 'Alpine Linux', 'internal', 0.4),
+    ('192.168.1.50', 'monitor.local', 'CentOS 9', 'internal', 0.3),
+    ('192.168.1.100', 'dev-box.local', 'Fedora 39', 'internal', 0.2),
+    ('192.168.1.200', 'printer.local', 'Embedded', 'internal', 0.1),
+    ('10.0.1.5', 'dmz-lb.corp', 'Linux 6.1', 'internet', 0.7),
+    ('10.0.1.10', 'dmz-app-01.corp', 'Ubuntu 22.04', 'internet', 0.85),
+    ('10.0.1.11', 'dmz-app-02.corp', 'Ubuntu 22.04', 'internet', 0.85),
+    ('10.0.1.20', 'dmz-mail.corp', 'Debian 12', 'internet', 0.6),
+    ('10.0.1.30', 'dmz-dns.corp', 'Alpine Linux', 'internal', 0.5),
+    ('10.0.1.40', 'dmz-db.corp', 'Debian 12', 'internal', 0.9),
+    ('10.0.1.50', 'dmz-search.corp', 'Ubuntu 22.04', 'internal', 0.7),
+    ('10.0.1.60', 'dmz-nosql.corp', 'Debian 12', 'internal', 0.75),
 ]
+
+# Per-scan service assignments allow us to tell risk evolution stories.
+# Scan 1 (3 weeks ago) — baseline
+# Scan 2 (2 weeks ago) — DMZ scan + second office scan shows degradation
+# Scan 3 (1 week ago)  — office rescan shows partial remediation
+# Scan 4 (3 days ago)  — DMZ rescan shows new host, new vulnerability
+SCAN_PROFILES = {
+    # scan_index: { ip: [service_indices] }
+    0: {
+        '192.168.1.1': [0, 1, 4],
+        '192.168.1.10': [0, 1, 2],
+        '192.168.1.11': [0, 1, 2],
+        '192.168.1.20': [3, 6],
+        '192.168.1.21': [6],
+        '192.168.1.30': [4],
+        '192.168.1.50': [9, 0],
+        '192.168.1.100': [0, 2, 3, 4],
+        '192.168.1.200': [0],
+    },
+    1: {
+        '10.0.1.5': [0, 1, 5],
+        '10.0.1.10': [0, 1, 2, 5],
+        '10.0.1.11': [0, 1, 2],
+        '10.0.1.20': [7, 2],
+        '10.0.1.30': [8],
+        '10.0.1.40': [3, 6],
+        '10.0.1.50': [10],
+        '10.0.1.60': [11],
+    },
+    # Office rescan — web-prod-01 now has SSH exposed (degradation),
+    # but dev-box closed MySQL (improvement)
+    2: {
+        '192.168.1.1': [0, 1, 4],
+        '192.168.1.10': [0, 1, 2, 5],   # added Apache — more attack surface
+        '192.168.1.11': [0, 1, 2],
+        '192.168.1.20': [3, 6],
+        '192.168.1.21': [6],
+        '192.168.1.30': [4],
+        '192.168.1.50': [9, 0],
+        '192.168.1.100': [0, 2, 4],     # closed MySQL (patched)
+        '192.168.1.200': [0],
+    },
+    # DMZ rescan — new Elasticsearch host appeared, MongoDB picked up a CVE
+    3: {
+        '10.0.1.5': [0, 1, 5],
+        '10.0.1.10': [0, 1, 2, 5],
+        '10.0.1.11': [0, 1, 2],
+        '10.0.1.20': [7, 2],
+        '10.0.1.30': [8],
+        '10.0.1.40': [3, 6],
+        '10.0.1.50': [10],
+        '10.0.1.60': [11, 2],          # added SSH — more surface
+    },
+}
 
 
 class Command(BaseCommand):
@@ -92,7 +168,7 @@ class Command(BaseCommand):
         if created:
             user.set_password('redarc123')
             user.save()
-            self.stdout.write(f'  Created user: admin@redarc.local')
+            self.stdout.write(f'  Created user: admin / redarc123')
         return user
 
     def _create_targets(self, user: User) -> list[ScanTarget]:
@@ -109,14 +185,13 @@ class Command(BaseCommand):
     def _create_hosts(self) -> list[Host]:
         now = timezone.now()
         hosts = []
-        for i, (ip, hostname, os_guess, exposure, sens, _) in enumerate(HOST_PROFILES):
+        for ip, hostname, os_guess, exposure, sens in HOST_PROFILES_BASE:
             first_seen = now - timedelta(days=random.randint(30, 90))
             h = Host(
                 ip_address=ip, hostname=hostname, os_guess=os_guess,
                 exposure=exposure, data_sensitivity=sens,
             )
             h.save()
-            # backdate first_seen via raw update since auto_now_add
             Host.objects.filter(pk=h.pk).update(first_seen=first_seen)
             hosts.append(h)
         return hosts
@@ -139,56 +214,42 @@ class Command(BaseCommand):
         now = timezone.now()
         scans = []
 
-        # scan 1: office network, 3 weeks ago
-        s1 = Scan.objects.create(
-            target=targets[0], name='Weekly office scan',
-            status='completed', phase='risk_scoring', progress=100,
-            host_count=8, port_count=22,
-            started_at=now - timedelta(days=21, hours=2),
-            completed_at=now - timedelta(days=21, hours=1, minutes=45),
-        )
-        Scan.objects.filter(pk=s1.pk).update(created_at=now - timedelta(days=21, hours=2))
+        scan_defs = [
+            (targets[0], 'Weekly office scan', 21, 8, 22),
+            (targets[1], 'DMZ perimeter check', 14, 8, 20),
+            (targets[0], 'Office rescan', 7, 9, 26),
+            (targets[1], 'DMZ follow-up', 3, 8, 22),
+        ]
 
-        # scan 2: DMZ, 2 weeks ago
-        s2 = Scan.objects.create(
-            target=targets[1], name='DMZ perimeter check',
-            status='completed', phase='risk_scoring', progress=100,
-            host_count=6, port_count=18,
-            started_at=now - timedelta(days=14, hours=3),
-            completed_at=now - timedelta(days=14, hours=2, minutes=40),
-        )
-        Scan.objects.filter(pk=s2.pk).update(created_at=now - timedelta(days=14, hours=3))
+        for target, name, days_ago, hosts, ports in scan_defs:
+            s = Scan.objects.create(
+                target=target, name=name,
+                status='completed', phase='risk_scoring', progress=100,
+                host_count=hosts, port_count=ports,
+                started_at=now - timedelta(days=days_ago, hours=2),
+                completed_at=now - timedelta(days=days_ago, hours=1, minutes=45),
+            )
+            Scan.objects.filter(pk=s.pk).update(
+                created_at=now - timedelta(days=days_ago, hours=2)
+            )
+            scans.append(s)
 
-        # scan 3: office again, 1 week ago
-        s3 = Scan.objects.create(
-            target=targets[0], name='Office rescan',
-            status='completed', phase='risk_scoring', progress=100,
-            host_count=8, port_count=24,
-            started_at=now - timedelta(days=7, hours=1),
-            completed_at=now - timedelta(days=7, minutes=45),
-        )
-        Scan.objects.filter(pk=s3.pk).update(created_at=now - timedelta(days=7, hours=1))
-
-        scans = [s1, s2, s3]
         return scans
 
     def _populate_scan_data(
         self, scans: list[Scan], hosts: list[Host], cves: list[CVE],
     ) -> None:
-        office_hosts = [h for h in hosts if h.ip_address.startswith('192.168.1.')]
-        dmz_hosts = [h for h in hosts if h.ip_address.startswith('10.0.1.')]
+        host_map = {h.ip_address: h for h in hosts}
 
-        scan_host_map = [
-            (scans[0], office_hosts),
-            (scans[1], dmz_hosts),
-            (scans[2], office_hosts),
-        ]
+        for scan_idx, scan in enumerate(scans):
+            svc_assignments = SCAN_PROFILES[scan_idx]
 
-        for scan, scan_hosts in scan_host_map:
-            for host in scan_hosts:
+            for ip, svc_indices in svc_assignments.items():
+                host = host_map.get(ip)
+                if not host:
+                    continue
+
                 sh = ScanHost.objects.create(scan=scan, host=host, is_up=True)
-                profile = next(p for p in HOST_PROFILES if p[0] == host.ip_address)
-                svc_indices = profile[5]
 
                 for idx in svc_indices:
                     svc = SERVICES[idx]
@@ -207,7 +268,6 @@ class Command(BaseCommand):
                         cpe_string=cpe,
                     )
 
-                    # match CVEs by CPE prefix
                     if cpe:
                         matching_cves = [
                             c for c in cves
@@ -219,7 +279,6 @@ class Command(BaseCommand):
                                 match_confidence=round(random.uniform(0.7, 1.0), 2),
                             )
 
-                # risk score for this host in this scan
                 self._score_host(scan, host)
 
     def _score_host(self, scan: Scan, host: Host) -> None:
@@ -236,14 +295,16 @@ class Command(BaseCommand):
                 exploit_count += 1
 
         p_exploit = min(1.0, (max_cvss / 10) * 0.7 + (exploit_count * 0.15))
-        p_impact = host.data_sensitivity * (0.8 if host.exposure == 'internet' else 0.5)
+        p_impact = min(1.0, host.data_sensitivity * (0.8 if host.exposure == 'internet' else 0.5))
         score = round((p_exploit * 0.6 + p_impact * 0.4) * 100, 1)
 
-        # add some noise so repeated scans differ slightly
-        noise = random.uniform(-3, 3)
+        noise = random.uniform(-2, 2)
         score = max(0, min(100, score + noise))
 
         prior = RiskScore.objects.filter(host=host).order_by('-scored_at').first()
+        if prior:
+            # Bayesian update: new evidence weighted 0.7
+            score = round(0.7 * score + 0.3 * prior.score, 1)
 
         RiskScore.objects.create(
             host=host, scan=scan,
