@@ -125,6 +125,7 @@ class ScanViewSet(
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        # TODO: add per-user rate limiting — 5 scans/hour max
         active = Scan.objects.filter(
             target=target,
             status__in=[Scan.Status.PENDING, Scan.Status.RUNNING],
