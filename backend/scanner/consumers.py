@@ -1,13 +1,13 @@
 import json
 import logging
 
-from channels.generic.websocket import AsyncJsonWebSocketConsumer
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.contrib.auth.models import AnonymousUser
 
 logger = logging.getLogger(__name__)
 
 
-class ScanProgressConsumer(AsyncJsonWebSocketConsumer):
+class ScanProgressConsumer(AsyncJsonWebsocketConsumer):
     """
     WS endpoint: ws/scan/<scan_id>/
 

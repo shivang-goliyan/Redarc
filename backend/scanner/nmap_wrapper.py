@@ -30,12 +30,16 @@ class PortResult:
     protocol: str
     state: str
     service_hint: str | None = None
+    service_version: str | None = None
+    service_product: str | None = None
+    cpe: str | None = None
 
 
 @dataclass
 class HostResult:
     ip: str
     hostname: str | None = None
+    os_guess: str | None = None
     ports: list[PortResult] = field(default_factory=list)
 
 
@@ -71,15 +75,15 @@ class NmapScanner:
         logger.info("Discovery found %d hosts on %s", len(hosts), target)
         return hosts
 
-    def scan_ports(self, host: str, port_range: str = "1-1000") -> list[PortResult]:
-        """SYN scan ports on a single host."""
+    def scan_ports(self, host: str, port_range: str = "1-1000") -> HostResult:
+        """SYN scan with service version detection and OS fingerprinting."""
         nm = self._make_scanner()
 
         try:
             nm.scan(
                 hosts=host,
                 ports=port_range,
-                arguments=f'-sS --host-timeout {self.timeout}',
+                arguments=f'-sS -sV -O --host-timeout {self.timeout}',
             )
         except nmap.PortScannerError as exc:
             msg = str(exc).lower()
@@ -87,22 +91,43 @@ class NmapScanner:
                 raise ScanTimeout(f"port scan timed out for {host}") from exc
             raise ScanError(str(exc)) from exc
 
-        results: list[PortResult] = []
+        result = HostResult(ip=host)
 
         if host not in nm.all_hosts():
             logger.warning("Host %s appears down during port scan", host)
-            return results
+            return result
 
-        for proto in nm[host].all_protocols():
-            ports = nm[host][proto]
+        host_data = nm[host]
+
+        # OS detection
+        os_matches = host_data.get('osmatch', [])
+        if os_matches:
+            result.os_guess = os_matches[0].get('name')
+
+        # hostname from reverse DNS
+        hostnames = host_data.get('hostnames', [])
+        for hn in hostnames:
+            name = hn.get('name')
+            if name and name != host:
+                result.hostname = name
+                break
+
+        for proto in host_data.all_protocols():
+            ports = host_data[proto]
             for port_num in sorted(ports.keys()):
                 info = ports[port_num]
-                results.append(PortResult(
+                result.ports.append(PortResult(
                     port=port_num,
                     protocol=proto,
                     state=info.get('state', 'unknown'),
                     service_hint=info.get('name') or None,
+                    service_version=info.get('version') or None,
+                    service_product=info.get('product') or None,
+                    cpe=info.get('cpe') or None,
                 ))
 
-        logger.info("Port scan on %s found %d ports", host, len(results))
-        return results
+        logger.info(
+            "Port scan on %s: %d ports, OS=%s",
+            host, len(result.ports), result.os_guess or 'unknown',
+        )
+        return result

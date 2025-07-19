@@ -2,12 +2,19 @@ import logging
 import re
 from dataclasses import dataclass
 
-from django.db.models import TextField
+from django.db.models import Q, TextField
 from django.db.models.functions import Cast
 
 from .models import CVE, HostCVE, ServiceFingerprint
 
 logger = logging.getLogger(__name__)
+
+# nmap and NVD sometimes disagree on vendor names
+VENDOR_ALIASES: dict[str, list[str]] = {
+    'nginx': ['f5'],
+    'apache': ['apache_software_foundation'],
+    'f5': ['nginx'],
+}
 
 
 @dataclass
@@ -17,13 +24,23 @@ class CVEMatch:
 
 
 def parse_cpe(cpe_string: str | None) -> tuple[str, str, str] | None:
-    """Extract (vendor, product, version) from a CPE 2.3 string."""
+    """Extract (vendor, product, version) from CPE 2.3 or 2.2 strings."""
     if not cpe_string:
         return None
     parts = cpe_string.split(':')
-    if len(parts) < 6 or parts[0] != 'cpe' or parts[1] != '2.3':
-        return None
-    return parts[3], parts[4], parts[5]
+
+    # CPE 2.3: cpe:2.3:a:vendor:product:version:...
+    if len(parts) >= 6 and parts[0] == 'cpe' and parts[1] == '2.3':
+        return parts[3], parts[4], parts[5]
+
+    # CPE 2.2: cpe:/a:vendor:product:version or cpe:/a:vendor:product
+    if len(parts) >= 4 and parts[0] == 'cpe' and parts[1].startswith('/'):
+        vendor = parts[2]
+        product = parts[3] if len(parts) > 3 else '*'
+        version = parts[4] if len(parts) > 4 else '*'
+        return vendor, product, version
+
+    return None
 
 
 def _parse_version(version: str) -> list[int | str]:
@@ -109,11 +126,19 @@ def match_fingerprint_to_cves(fingerprint: ServiceFingerprint) -> list[CVEMatch]
     if version in ('*', '-', ''):
         return []
 
-    prefix = f'cpe:2.3:a:{vendor}:{product}:'
+    # build search queries for all known vendor aliases
+    all_vendors = [vendor] + VENDOR_ALIASES.get(vendor, [])
+
+    q = Q()
+    vendor_product_variants = []
+    for v in all_vendors:
+        q |= Q(_cpe_text__contains=f'cpe:2.3:a:{v}:{product}:')
+        q |= Q(_cpe_text__contains=f'cpe:/a:{v}:{product}')
+        vendor_product_variants.append(f'{v}:{product}')
 
     candidates = CVE.objects.annotate(
         _cpe_text=Cast('cpe_matches', TextField()),
-    ).filter(_cpe_text__contains=prefix)
+    ).filter(q)
 
     matches: list[CVEMatch] = []
 
@@ -122,8 +147,20 @@ def match_fingerprint_to_cves(fingerprint: ServiceFingerprint) -> list[CVEMatch]
         hit = False
 
         for entry in cve.cpe_matches:
+            # seed data stores plain strings like "cpe:/a:openbsd:openssh"
+            if isinstance(entry, str):
+                entry_lower = entry.lower()
+                if any(vp in entry_lower for vp in vendor_product_variants):
+                    hit = True
+                    best_conf = max(best_conf, 0.85)
+                continue
+
+            # NVD-style dicts with criteria + version ranges
             crit = entry.get('criteria', '')
-            if not crit.startswith(prefix):
+            crit_matches = any(
+                crit.startswith(f'cpe:2.3:a:{v}:{product}:') for v in all_vendors
+            )
+            if not crit_matches:
                 continue
 
             if not _version_in_range(version, entry):

@@ -85,9 +85,18 @@ def task_discover(self, scan_id: str) -> dict:
         logger.exception("Discovery crashed for scan %s", scan_id)
         raise
 
+    import ipaddress
+
     host_count = 0
     for ip in ips:
-        host, _ = Host.objects.get_or_create(ip_address=ip)
+        host, created = Host.objects.get_or_create(ip_address=ip)
+        if created or host.exposure == Host.Exposure.UNKNOWN:
+            try:
+                addr = ipaddress.ip_address(ip)
+                host.exposure = Host.Exposure.INTERNAL if addr.is_private else Host.Exposure.INTERNET
+                host.save(update_fields=['exposure'])
+            except ValueError:
+                pass
         ScanHost.objects.get_or_create(scan=scan, host=host, defaults={'is_up': True})
         host_count += 1
 
@@ -118,6 +127,8 @@ def task_port_scan(self, scan_id: str) -> dict:
         _set_progress(scan_id, 'port_scan', 100, 'No hosts to scan')
         return {'ports_found': 0}
 
+    from .models import Host as HostModel
+
     scanner = NmapScanner()
     port_range = scan.target.port_range or '1-1000'
     total_ports = 0
@@ -125,14 +136,25 @@ def task_port_scan(self, scan_id: str) -> dict:
     for idx, sh in enumerate(scan_hosts):
         ip = str(sh.host.ip_address)
         try:
-            results = scanner.scan_ports(ip, port_range)
+            host_result = scanner.scan_ports(ip, port_range)
         except ScanError as exc:
             logger.warning("Port scan failed for %s in scan %s: %s", ip, scan_id, exc)
             sh.is_up = False
             sh.save(update_fields=['is_up'])
             continue
 
-        for pr in results:
+        # update host with OS and hostname from nmap
+        update_fields = []
+        if host_result.os_guess and not sh.host.os_guess:
+            sh.host.os_guess = host_result.os_guess
+            update_fields.append('os_guess')
+        if host_result.hostname and not sh.host.hostname:
+            sh.host.hostname = host_result.hostname
+            update_fields.append('hostname')
+        if update_fields:
+            sh.host.save(update_fields=update_fields)
+
+        for pr in host_result.ports:
             Port.objects.update_or_create(
                 scan_host=sh,
                 port_number=pr.port,
