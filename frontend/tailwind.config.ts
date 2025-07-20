@@ -6,21 +6,28 @@ export default {
   theme: {
     extend: {
       colors: {
-        surface: {
-          DEFAULT: '#0f1117',
-          raised: '#161822',
-          overlay: '#1c1f2e',
-        },
-        accent: {
-          DEFAULT: '#6366f1',
-          hover: '#818cf8',
-        },
-        risk: {
-          low: '#22c55e',
-          medium: '#eab308',
-          high: '#f97316',
-          critical: '#ef4444',
-        },
+        primary: '#CCFF00',
+        'bg-dark': '#0F0F0F',
+        'industrial': '#1A1A1A',
+        'terminal-gray': '#2a2a2a',
+        'accent-blue': '#0066FF',
+        'accent-mint': '#00FF99',
+        'accent-crimson': '#FF0033',
+        'accent-indigo': '#4F46E5',
+      },
+      fontFamily: {
+        display: ['JetBrains Mono', 'monospace'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
+      borderRadius: {
+        DEFAULT: '0px',
+        sm: '0px',
+        md: '0px',
+        lg: '0px',
+        xl: '0px',
+        '2xl': '0px',
+        '3xl': '0px',
+        full: '9999px',
       },
     },
   },
