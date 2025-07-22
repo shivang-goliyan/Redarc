@@ -1,37 +1,14 @@
 <script setup lang="ts">
-import {
-  Shield,
-  LayoutDashboard,
-  Radar,
-  GitCompareArrows,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-  Menu,
-  X,
-} from 'lucide-vue-next'
-
-const collapsed = ref(false)
-const mobileOpen = ref(false)
 const route = useRoute()
+const authStore = useAuthStore()
+const mobileOpen = ref(false)
 
 const navItems = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/scans', label: 'Scans', icon: Radar },
-  { to: '/compare', label: 'Compare', icon: GitCompareArrows },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/', label: 'DASHBOARD' },
+  { to: '/scans', label: 'SCANS' },
+  { to: '/compare', label: 'COMPARE' },
+  { to: '/settings', label: 'SETTINGS' },
 ]
-
-const pageTitle = computed(() => {
-  const name = route.name as string
-  if (name === 'index') return 'Dashboard'
-  if (name?.startsWith('scans')) return 'Scans'
-  if (name?.startsWith('hosts')) return 'Hosts'
-  if (name === 'compare') return 'Compare'
-  if (name === 'settings') return 'Settings'
-  return 'Redarc'
-})
 
 function isActive(path: string): boolean {
   if (path === '/') return route.path === '/'
@@ -44,94 +21,117 @@ watch(() => route.path, () => {
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-surface text-gray-100">
-    <!-- Mobile overlay -->
+  <div class="flex flex-col h-screen overflow-hidden bg-bg-dark text-slate-100 font-mono">
+    <!-- Header -->
+    <header class="flex items-center justify-between whitespace-nowrap border-b border-zinc-800 px-6 py-3 bg-industrial shrink-0">
+      <div class="flex items-center gap-8">
+        <NuxtLink to="/" class="flex items-center gap-3 text-primary">
+          <img src="/logo.svg" alt="REDARC" class="h-7 w-7" />
+          <h2 class="text-xl font-bold leading-tight tracking-tighter hidden sm:block">REDARC</h2>
+        </NuxtLink>
+        <nav class="hidden md:flex items-center gap-6">
+          <NuxtLink
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            :class="[
+              'text-xs font-bold transition-colors',
+              isActive(item.to)
+                ? 'text-primary border-b-2 border-primary pb-1'
+                : 'text-slate-400 hover:text-primary',
+            ]"
+          >
+            [{{ item.label }}]
+          </NuxtLink>
+        </nav>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="hidden lg:flex items-center bg-zinc-900 border border-zinc-700 px-3 py-1">
+          <span class="material-symbols-outlined text-zinc-500 text-sm">search</span>
+          <input
+            class="bg-transparent border-none focus:ring-0 text-xs text-slate-100 placeholder:text-zinc-600 w-48 outline-none"
+            placeholder="CMD_SEARCH..."
+            type="text"
+          />
+        </div>
+        <div class="flex gap-1">
+          <button class="flex items-center justify-center border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 p-2">
+            <span class="material-symbols-outlined text-primary text-sm">notifications</span>
+          </button>
+          <NuxtLink
+            to="/settings"
+            class="flex items-center justify-center border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 p-2"
+          >
+            <span class="material-symbols-outlined text-primary text-sm">settings</span>
+          </NuxtLink>
+          <button
+            class="hidden md:flex items-center justify-center border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 p-2"
+            title="DISCONNECT"
+            @click="authStore.logout()"
+          >
+            <span class="material-symbols-outlined text-accent-crimson text-sm">logout</span>
+          </button>
+        </div>
+        <!-- Mobile menu -->
+        <button
+          class="md:hidden flex items-center justify-center border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 p-2"
+          @click="mobileOpen = !mobileOpen"
+        >
+          <span class="material-symbols-outlined text-primary text-sm">menu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile nav dropdown -->
     <div
       v-if="mobileOpen"
-      class="fixed inset-0 z-30 bg-black/60 lg:hidden"
-      @click="mobileOpen = false"
-    />
-
-    <!-- Sidebar -->
-    <aside
-      :class="[
-        collapsed ? 'w-16' : 'w-60',
-        'flex flex-col border-r border-gray-800/60 bg-surface transition-all duration-200',
-        'fixed inset-y-0 left-0 z-40 lg:relative',
-        mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-      ]"
+      class="md:hidden bg-industrial border-b border-zinc-800 px-6 py-3 flex flex-col gap-2 z-50"
     >
-      <div class="flex h-14 items-center gap-2 px-4 border-b border-gray-800/60">
-        <Shield class="h-6 w-6 text-accent shrink-0" />
-        <span
-          v-show="!collapsed"
-          class="text-lg font-semibold tracking-tight truncate"
-        >
-          Redarc
-        </span>
-        <button
-          class="ml-auto lg:hidden text-gray-400 hover:text-gray-200"
-          @click="mobileOpen = false"
-        >
-          <X class="h-5 w-5" />
-        </button>
-      </div>
-
-      <nav class="flex-1 py-3 space-y-0.5 px-2">
-        <NuxtLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          :class="[
-            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
-            isActive(item.to)
-              ? 'bg-accent/10 text-accent'
-              : 'text-gray-400 hover:bg-surface-raised hover:text-gray-200',
-          ]"
-        >
-          <component :is="item.icon" class="h-5 w-5 shrink-0" />
-          <span v-show="!collapsed" class="truncate">{{ item.label }}</span>
-        </NuxtLink>
-      </nav>
-
-      <div class="border-t border-gray-800/60 p-2 hidden lg:block">
-        <button
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-surface-raised hover:text-gray-200 transition-colors"
-          @click="collapsed = !collapsed"
-        >
-          <component
-            :is="collapsed ? ChevronRight : ChevronLeft"
-            class="h-5 w-5 shrink-0"
-          />
-          <span v-show="!collapsed">Collapse</span>
-        </button>
-      </div>
-    </aside>
-
-    <div class="flex flex-1 flex-col overflow-hidden">
-      <header class="flex h-14 items-center justify-between border-b border-gray-800/60 px-4 sm:px-6">
-        <div class="flex items-center gap-3">
-          <button
-            class="rounded-lg p-1.5 text-gray-400 hover:bg-surface-raised hover:text-gray-200 transition-colors lg:hidden"
-            @click="mobileOpen = true"
-          >
-            <Menu class="h-5 w-5" />
-          </button>
-          <h1 class="text-lg font-semibold">{{ pageTitle }}</h1>
-        </div>
-        <button
-          class="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-200 transition-colors"
-        >
-          <div class="flex h-7 w-7 items-center justify-center rounded-full bg-accent/20 text-xs font-medium text-accent">
-            U
-          </div>
-          <LogOut class="h-4 w-4" />
-        </button>
-      </header>
-
-      <main class="flex-1 overflow-y-auto p-4 sm:p-6">
-        <slot />
-      </main>
+      <NuxtLink
+        v-for="item in navItems"
+        :key="item.to"
+        :to="item.to"
+        :class="[
+          'text-xs font-bold py-2 px-3 transition-colors',
+          isActive(item.to)
+            ? 'text-primary bg-primary/10 border-l-2 border-primary'
+            : 'text-slate-400 hover:text-primary',
+        ]"
+      >
+        {{ item.label }}
+      </NuxtLink>
+      <button
+        class="text-xs font-bold text-accent-crimson py-2 px-3 text-left hover:bg-zinc-800"
+        @click="authStore.logout()"
+      >
+        DISCONNECT
+      </button>
     </div>
+
+    <!-- Content area -->
+    <main class="flex-1 overflow-y-auto">
+      <slot />
+    </main>
+
+    <!-- Footer status bar -->
+    <footer class="bg-industrial border-t border-zinc-800 px-6 py-2 flex justify-between items-center shrink-0">
+      <div class="flex gap-6 items-center">
+        <div class="flex items-center gap-2">
+          <div class="w-1.5 h-1.5 rounded-full bg-accent-mint shadow-[0_0_5px_#00FF99]"></div>
+          <span class="text-[10px] font-bold text-zinc-400">DATABASE_ONLINE</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-2">
+          <div class="w-1.5 h-1.5 rounded-full bg-accent-mint shadow-[0_0_5px_#00FF99]"></div>
+          <span class="text-[10px] font-bold text-zinc-400">API_GATEWAY_UP</span>
+        </div>
+        <div class="hidden md:flex items-center gap-2">
+          <span class="text-[10px] font-bold text-zinc-500 uppercase">Latency:</span>
+          <span class="text-[10px] font-bold text-primary">12ms</span>
+        </div>
+      </div>
+      <div class="text-[10px] text-zinc-600 font-bold hidden sm:block">
+        REDARC_PROPRIETARY // UNCLASSIFIED // 2024.Q2
+      </div>
+    </footer>
   </div>
 </template>

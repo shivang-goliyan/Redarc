@@ -1,5 +1,5 @@
 <template>
-  <div class="dark">
+  <div class="dark bg-bg-dark min-h-screen">
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>
