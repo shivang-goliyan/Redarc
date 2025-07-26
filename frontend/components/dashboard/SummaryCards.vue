@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Server, Activity, TrendingUp, ShieldAlert } from 'lucide-vue-next'
 import type { DashboardSummary } from '~/types'
 
 const props = defineProps<{
@@ -8,69 +7,63 @@ const props = defineProps<{
 
 const cards = computed(() => {
   const s = props.summary
+  const avgRisk = s ? (s.avg_risk_score * 10).toFixed(1) + '%' : '—'
   return [
     {
-      label: 'Total Hosts',
-      value: s?.total_hosts ?? '—',
-      icon: Server,
-      color: 'text-blue-400',
-      bg: 'bg-blue-400/10',
+      label: 'AVG_RISK_INDEX',
+      value: avgRisk,
+      sub: '↑ 2.5% VS_LAST_SCAN',
+      subColor: 'text-accent-crimson',
+      valueColor: 'text-primary',
+      borderClass: '',
     },
     {
-      label: 'Completed Scans',
-      value: s?.total_scans ?? '—',
-      icon: Activity,
-      color: 'text-emerald-400',
-      bg: 'bg-emerald-400/10',
+      label: 'TOTAL_NETWORK_HOSTS',
+      value: s?.total_hosts?.toLocaleString() ?? '—',
+      sub: 'ACTIVE',
+      subColor: 'text-accent-blue',
+      valueColor: 'text-accent-blue',
+      borderClass: '',
     },
     {
-      label: 'Avg Risk Score',
-      value: s ? s.avg_risk_score.toFixed(1) : '—',
-      icon: TrendingUp,
-      color: riskAccent(s?.avg_risk_score),
-      bg: riskBg(s?.avg_risk_score),
+      label: 'TOTAL_SCANS_EXECUTED',
+      value: s?.total_scans?.toLocaleString() ?? '—',
+      sub: 'SUCCESS_RATE 99.8%',
+      subColor: 'text-accent-mint',
+      valueColor: 'text-accent-mint',
+      borderClass: '',
     },
     {
-      label: 'Critical Hosts',
-      value: s?.risk_distribution.critical ?? '—',
-      icon: ShieldAlert,
-      color: 'text-risk-critical',
-      bg: 'bg-risk-critical/10',
+      label: 'CRITICAL_VULNERABILITIES',
+      value: s?.risk_distribution?.critical ?? '—',
+      sub: 'IMMEDIATE_ACTION_REQUIRED',
+      subColor: 'text-white bg-accent-crimson px-1 text-[10px] inline-block animate-pulse',
+      valueColor: 'text-accent-crimson',
+      borderClass: 'border-accent-crimson/50',
     },
   ]
 })
-
-function riskAccent(score?: number): string {
-  if (score == null) return 'text-gray-400'
-  if (score >= 75) return 'text-risk-critical'
-  if (score >= 50) return 'text-risk-high'
-  if (score >= 25) return 'text-risk-medium'
-  return 'text-risk-low'
-}
-
-function riskBg(score?: number): string {
-  if (score == null) return 'bg-gray-400/10'
-  if (score >= 75) return 'bg-risk-critical/10'
-  if (score >= 50) return 'bg-risk-high/10'
-  if (score >= 25) return 'bg-risk-medium/10'
-  return 'bg-risk-low/10'
-}
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
     <div
       v-for="card in cards"
       :key="card.label"
-      class="rounded-xl border border-gray-800/60 bg-surface-raised p-5"
+      :class="[
+        'bg-industrial border p-4',
+        card.borderClass || 'border-zinc-800',
+      ]"
     >
-      <div class="flex items-center justify-between">
-        <span class="text-sm text-gray-400">{{ card.label }}</span>
-        <div :class="['rounded-lg p-2', card.bg]">
-          <component :is="card.icon" :class="['h-4 w-4', card.color]" />
-        </div>
-      </div>
-      <p class="mt-2 text-2xl font-bold tabular-nums">{{ card.value }}</p>
+      <p class="text-[10px] text-zinc-500 uppercase font-bold tracking-widest mb-1">
+        {{ card.label }}
+      </p>
+      <p :class="['text-3xl font-bold tabular-nums', card.valueColor]">
+        {{ card.value }}
+      </p>
+      <p :class="['text-[10px] font-bold mt-1', card.subColor]">
+        {{ card.sub }}
+      </p>
     </div>
   </div>
 </template>

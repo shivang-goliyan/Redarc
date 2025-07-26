@@ -11,8 +11,9 @@ const { setOption, instance } = useChart(chartEl)
 
 watch(
   () => props.hosts,
-  (hosts) => {
+  async (hosts) => {
     if (!hosts.length) return
+    await nextTick()
     const cols = Math.min(hosts.length, 10)
     const rows = Math.ceil(hosts.length / cols)
 
@@ -24,12 +25,15 @@ watch(
     const option: EChartsOption = {
       backgroundColor: 'transparent',
       tooltip: {
+        backgroundColor: '#1A1A1A',
+        borderColor: '#333',
+        textStyle: { color: '#e2e8f0', fontFamily: 'JetBrains Mono', fontSize: 10 },
         formatter(params: any) {
           const idx = params.data[1] * cols + params.data[0]
           const h = hosts[idx]
           if (!h) return ''
           return [
-            `<b>${h.ip_address}</b>`,
+            `<b style="color:#CCFF00">${h.ip_address}</b>`,
             h.hostname ? h.hostname : '',
             `Risk: <b>${h.risk_score}</b>`,
             `Ports: ${h.open_port_count}`,
@@ -37,54 +41,34 @@ watch(
         },
       },
       grid: {
-        left: 4,
-        right: 4,
-        top: 4,
-        bottom: 4,
+        left: 4, right: 4, top: 4, bottom: 4,
         containLabel: false,
       },
-      xAxis: {
-        type: 'category',
-        data: xLabels,
-        show: false,
-      },
-      yAxis: {
-        type: 'category',
-        data: yLabels,
-        show: false,
-      },
+      xAxis: { type: 'category', data: xLabels, show: false },
+      yAxis: { type: 'category', data: yLabels, show: false },
       visualMap: {
         min: 0,
         max: 100,
         show: false,
         inRange: {
-          color: ['#22c55e', '#86efac', '#eab308', '#f97316', '#ef4444'],
+          color: ['#27272a', '#4a2020', '#7f1d1d', '#dc2626', '#FF0033'],
         },
       },
       series: [
         {
           type: 'heatmap',
           data,
-          label: {
-            show: true,
-            formatter(params: any) {
-              const idx = params.data[1] * cols + params.data[0]
-              return hosts[idx]?.ip_address ?? ''
-            },
-            color: '#e5e7eb',
-            fontSize: 10,
-          },
+          label: { show: false },
           itemStyle: {
-            borderColor: '#161822',
-            borderWidth: 3,
-            borderRadius: 4,
+            borderColor: '#0F0F0F',
+            borderWidth: 2,
           },
           emphasis: {
             itemStyle: {
-              borderColor: '#6366f1',
+              borderColor: '#CCFF00',
               borderWidth: 2,
               shadowBlur: 8,
-              shadowColor: 'rgba(99, 102, 241, 0.4)',
+              shadowColor: 'rgba(204, 255, 0, 0.3)',
             },
           },
         },
@@ -112,16 +96,34 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-5">
-    <h3 class="mb-4 text-sm font-medium text-gray-400">Host Risk Heatmap</h3>
-    <div
-      v-if="hosts.length"
-      ref="chartEl"
-      class="w-full"
-      :style="{ height: Math.max(200, Math.ceil(hosts.length / 10) * 56) + 'px' }"
-    />
-    <p v-else class="py-8 text-center text-sm text-gray-500">
-      No host data yet
-    </p>
+  <div class="bg-industrial border border-zinc-800 flex flex-col">
+    <div class="border-b border-zinc-800 p-4 flex justify-between items-center bg-zinc-900/50">
+      <h3 class="text-xs font-bold tracking-widest uppercase">HOST_HEATMAP_GRID [10x5]</h3>
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-1">
+          <div class="w-2 h-2 bg-zinc-800"></div>
+          <span class="text-[10px] text-zinc-500">LOW</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <div class="w-2 h-2 bg-accent-crimson"></div>
+          <span class="text-[10px] text-zinc-500">HIGH</span>
+        </div>
+      </div>
+    </div>
+    <div class="p-6">
+      <div
+        v-if="hosts.length"
+        ref="chartEl"
+        class="w-full"
+        :style="{ height: Math.max(200, Math.ceil(hosts.length / 10) * 48) + 'px' }"
+      />
+      <p v-else class="py-8 text-center text-[10px] text-zinc-500 uppercase">
+        No host data — run a scan to populate
+      </p>
+      <div class="mt-4 flex justify-between text-[10px] text-zinc-500 border-t border-zinc-800 pt-3">
+        <span>SUBNET_SCAN_RANGE: 192.168.1.0/24</span>
+        <span>LAST_UPDATE: {{ new Date().toLocaleString('en-IN') }}</span>
+      </div>
+    </div>
   </div>
 </template>

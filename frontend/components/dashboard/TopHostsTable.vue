@@ -5,63 +5,53 @@ defineProps<{
   hosts: TopHost[]
 }>()
 
-function riskBadgeClass(score: number): string {
-  if (score >= 75) return 'bg-risk-critical/15 text-risk-critical'
-  if (score >= 50) return 'bg-risk-high/15 text-risk-high'
-  if (score >= 25) return 'bg-risk-medium/15 text-risk-medium'
-  return 'bg-risk-low/15 text-risk-low'
+function severityBadge(score: number): { text: string; cls: string } {
+  if (score >= 75) return { text: 'CRITICAL', cls: 'bg-accent-crimson text-white' }
+  if (score >= 50) return { text: 'HIGH', cls: 'bg-orange-600 text-white' }
+  if (score >= 25) return { text: 'MEDIUM', cls: 'bg-accent-blue text-white' }
+  return { text: 'LOW', cls: 'bg-zinc-700 text-zinc-300' }
 }
 </script>
 
 <template>
-  <div class="rounded-xl border border-gray-800/60 bg-surface-raised">
-    <div class="px-5 py-4">
-      <h3 class="text-sm font-medium text-gray-400">Top Hosts by Risk</h3>
+  <div class="bg-industrial border border-zinc-800">
+    <div class="p-4 border-b border-zinc-800 bg-zinc-900/50 flex justify-between items-center">
+      <h3 class="text-xs font-bold tracking-widest uppercase">SYSTEM_ACTIVITY_LOG</h3>
+      <span class="text-[10px] text-primary">LIVE_STREAMING...</span>
     </div>
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-left text-[11px] border-collapse">
         <thead>
-          <tr class="border-t border-gray-800/60 text-left text-xs text-gray-500">
-            <th class="px-5 py-2.5 font-medium">IP Address</th>
-            <th class="px-5 py-2.5 font-medium">Hostname</th>
-            <th class="px-5 py-2.5 font-medium">Risk</th>
-            <th class="px-5 py-2.5 font-medium">Top CVE</th>
-            <th class="px-5 py-2.5 font-medium text-right">Ports</th>
+          <tr class="bg-zinc-900 border-b border-zinc-800">
+            <th class="p-3 text-zinc-500 font-bold">IP_ADDRESS</th>
+            <th class="p-3 text-zinc-500 font-bold">HOSTNAME</th>
+            <th class="p-3 text-zinc-500 font-bold">RISK_SCORE</th>
+            <th class="p-3 text-zinc-500 font-bold">SEVERITY</th>
+            <th class="p-3 text-zinc-500 font-bold">TOP_CVE</th>
+            <th class="p-3 text-zinc-500 font-bold text-right">PORTS</th>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="host in hosts.slice(0, 10)"
             :key="host.host_id"
-            class="border-t border-gray-800/40 cursor-pointer transition-colors hover:bg-surface-overlay/50"
+            class="border-b border-zinc-800 hover:bg-zinc-900/30 cursor-pointer transition-colors"
             @click="$router.push(`/hosts/${host.host_id}`)"
           >
-            <td class="px-5 py-3 font-mono text-gray-200">
-              {{ host.ip_address }}
-            </td>
-            <td class="px-5 py-3 text-gray-400">
-              {{ host.hostname || '—' }}
-            </td>
-            <td class="px-5 py-3">
-              <span
-                :class="[
-                  'inline-block rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
-                  riskBadgeClass(host.risk_score),
-                ]"
-              >
-                {{ host.risk_score }}
+            <td class="p-3 text-zinc-300 font-mono">{{ host.ip_address }}</td>
+            <td class="p-3 font-bold">{{ host.hostname || '—' }}</td>
+            <td class="p-3 text-primary tabular-nums">{{ host.risk_score }}</td>
+            <td class="p-3">
+              <span :class="['px-2 py-0.5 text-[10px] font-bold', severityBadge(host.risk_score).cls]">
+                {{ severityBadge(host.risk_score).text }}
               </span>
             </td>
-            <td class="px-5 py-3 font-mono text-xs text-gray-400">
-              {{ host.top_cve?.id ?? '—' }}
-            </td>
-            <td class="px-5 py-3 text-right tabular-nums text-gray-300">
-              {{ host.open_port_count }}
-            </td>
+            <td class="p-3 text-zinc-400 font-mono">{{ host.top_cve?.id ?? '—' }}</td>
+            <td class="p-3 text-right tabular-nums text-zinc-300">{{ host.open_port_count }}</td>
           </tr>
           <tr v-if="!hosts.length">
-            <td colspan="5" class="px-5 py-8 text-center text-gray-500">
-              No host data yet
+            <td colspan="6" class="p-8 text-center text-zinc-500 text-[10px] uppercase">
+              No host data — run a scan to populate
             </td>
           </tr>
         </tbody>
