@@ -32,12 +32,12 @@ const sorted = computed(() => {
   })
 })
 
-function riskBadge(score: number | null): string {
-  if (score === null) return 'bg-gray-700/50 text-gray-500'
-  if (score >= 75) return 'bg-risk-critical/15 text-risk-critical'
-  if (score >= 50) return 'bg-risk-high/15 text-risk-high'
-  if (score >= 25) return 'bg-risk-medium/15 text-risk-medium'
-  return 'bg-risk-low/15 text-risk-low'
+function riskBadge(score: number | null): { text: string; cls: string } {
+  if (score === null) return { text: '\u2014', cls: 'bg-zinc-700 text-zinc-400' }
+  if (score >= 75) return { text: `${score.toFixed(1)} CRITICAL`, cls: 'bg-accent-crimson text-white' }
+  if (score >= 50) return { text: `${score.toFixed(1)} HIGH`, cls: 'bg-orange-600 text-white' }
+  if (score >= 25) return { text: `${score.toFixed(1)} MEDIUM`, cls: 'bg-zinc-600 text-zinc-200' }
+  return { text: `${score.toFixed(1)} LOW`, cls: 'bg-zinc-700 text-zinc-300' }
 }
 
 function sortIcon(field: SortField): string {
@@ -47,41 +47,21 @@ function sortIcon(field: SortField): string {
 </script>
 
 <template>
-  <div class="rounded-xl border border-gray-800/60 bg-surface-raised">
-    <div class="px-5 py-4">
-      <h3 class="text-sm font-medium text-gray-400">
-        Discovered Hosts
-        <span class="ml-1 text-gray-600">({{ hosts.length }})</span>
-      </h3>
-    </div>
+  <div class="bg-industrial border border-zinc-800">
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-left text-[11px] border-collapse">
         <thead>
-          <tr class="border-t border-gray-800/60 text-left text-xs text-gray-500">
-            <th
-              class="cursor-pointer px-5 py-2.5 font-medium hover:text-gray-300"
-              @click="toggleSort('ip_address')"
-            >
-              IP Address {{ sortIcon('ip_address') }}
+          <tr class="bg-zinc-900 border-b border-zinc-800">
+            <th class="p-3 text-primary font-bold cursor-pointer hover:text-primary/80" @click="toggleSort('ip_address')">
+              IP_ADDRESS {{ sortIcon('ip_address') }}
             </th>
-            <th class="px-5 py-2.5 font-medium">Hostname</th>
-            <th
-              class="cursor-pointer px-5 py-2.5 font-medium text-right hover:text-gray-300"
-              @click="toggleSort('port_count')"
-            >
-              Ports {{ sortIcon('port_count') }}
+            <th class="p-3 text-primary font-bold">HOSTNAME</th>
+            <th class="p-3 text-primary font-bold">OS_DETECTED</th>
+            <th class="p-3 text-primary font-bold cursor-pointer hover:text-primary/80 text-right" @click="toggleSort('port_count')">
+              OPEN_PORTS {{ sortIcon('port_count') }}
             </th>
-            <th
-              class="cursor-pointer px-5 py-2.5 font-medium text-right hover:text-gray-300"
-              @click="toggleSort('cve_count')"
-            >
-              CVEs {{ sortIcon('cve_count') }}
-            </th>
-            <th
-              class="cursor-pointer px-5 py-2.5 font-medium text-right hover:text-gray-300"
-              @click="toggleSort('risk_score')"
-            >
-              Risk {{ sortIcon('risk_score') }}
+            <th class="p-3 text-primary font-bold cursor-pointer hover:text-primary/80 text-right" @click="toggleSort('risk_score')">
+              RISK_SCORE {{ sortIcon('risk_score') }}
             </th>
           </tr>
         </thead>
@@ -89,26 +69,25 @@ function sortIcon(field: SortField): string {
           <tr
             v-for="host in sorted"
             :key="host.host_id"
-            class="border-t border-gray-800/40 cursor-pointer transition-colors hover:bg-surface-overlay/50"
+            class="border-b border-zinc-800 hover:bg-zinc-900/30 cursor-pointer transition-colors"
             @click="$router.push(`/hosts/${host.host_id}`)"
           >
-            <td class="px-5 py-3 font-mono text-gray-200">{{ host.ip_address }}</td>
-            <td class="px-5 py-3 text-gray-400">{{ host.hostname || '\u2014' }}</td>
-            <td class="px-5 py-3 text-right tabular-nums text-gray-300">{{ host.port_count }}</td>
-            <td class="px-5 py-3 text-right tabular-nums text-gray-300">{{ host.cve_count }}</td>
-            <td class="px-5 py-3 text-right">
-              <span
-                :class="[
-                  'inline-block rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
-                  riskBadge(host.risk_score),
-                ]"
-              >
-                {{ host.risk_score !== null ? host.risk_score : '\u2014' }}
+            <td class="p-3 text-zinc-300 font-mono">{{ host.ip_address }}</td>
+            <td class="p-3 text-primary">{{ host.hostname || '\u2014' }}</td>
+            <td class="p-3 text-zinc-400">\u2014</td>
+            <td class="p-3 text-right">
+              <span class="border border-zinc-600 px-2 py-0.5 text-zinc-300 tabular-nums">
+                {{ host.port_count }}
+              </span>
+            </td>
+            <td class="p-3 text-right">
+              <span :class="['px-2 py-0.5 text-[10px] font-bold', riskBadge(host.risk_score).cls]">
+                {{ riskBadge(host.risk_score).text }}
               </span>
             </td>
           </tr>
           <tr v-if="!hosts.length">
-            <td colspan="5" class="px-5 py-8 text-center text-gray-500">
+            <td colspan="5" class="p-8 text-center text-zinc-500 text-[10px] uppercase">
               No hosts discovered
             </td>
           </tr>

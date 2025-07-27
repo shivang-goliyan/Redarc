@@ -29,10 +29,10 @@ export const useScanStore = defineStore('scan', {
         if (filters.page) params.set('page', String(filters.page))
         const qs = params.toString()
         const data = await api.get<PaginatedResponse<Scan>>(
-          `/scanner/scans/${qs ? '?' + qs : ''}`,
+          `/scans/${qs ? '?' + qs : ''}`,
         )
         this.scans = data.results
-        this.total = data.count
+        this.total = data.count ?? data.results.length
       } finally {
         this.loading = false
       }
@@ -40,19 +40,19 @@ export const useScanStore = defineStore('scan', {
 
     async createScan(data: { target: string; name?: string }) {
       const api = useApi()
-      return api.post<Scan>('/scanner/scans/', data)
+      return api.post<Scan>('/scans/', data)
     },
 
     async fetchScanDetail(id: string) {
       const api = useApi()
-      this.currentScan = await api.get<ScanDetail>(`/scanner/scans/${id}/`)
+      this.currentScan = await api.get<ScanDetail>(`/scans/${id}/`)
       return this.currentScan
     },
 
     async fetchComparison(scanA: string, scanB: string) {
       const api = useApi()
       this.comparison = await api.get<ScanComparison>(
-        `/scanner/scans/compare/?scan_a=${scanA}&scan_b=${scanB}`,
+        `/scans/compare/?scan_a=${scanA}&scan_b=${scanB}`,
       )
       return this.comparison
     },
