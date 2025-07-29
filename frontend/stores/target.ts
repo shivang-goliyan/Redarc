@@ -14,7 +14,7 @@ export const useTargetStore = defineStore('target', {
         const api = useApi()
         const qs = search ? `?search=${encodeURIComponent(search)}` : ''
         const data = await api.get<PaginatedResponse<ScanTarget>>(
-          `/scanner/targets/${qs}`,
+          `/targets/${qs}`,
         )
         this.targets = data.results
       } finally {
@@ -24,7 +24,7 @@ export const useTargetStore = defineStore('target', {
 
     async createTarget(data: { name: string; target: string; port_range?: string }) {
       const api = useApi()
-      const created = await api.post<ScanTarget>('/scanner/targets/', data)
+      const created = await api.post<ScanTarget>('/targets/', data)
       this.targets.unshift(created)
       return created
     },
