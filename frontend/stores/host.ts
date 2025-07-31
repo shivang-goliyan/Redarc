@@ -16,7 +16,7 @@ export const useHostStore = defineStore('host', {
       try {
         const api = useApi()
         this.host = await api.get<Host & { latest_risk_score?: RiskScoreDetail | null }>(
-          `/scanner/hosts/${id}/`,
+          `/hosts/${id}/`,
         )
       } finally {
         this.loading = false
@@ -26,28 +26,28 @@ export const useHostStore = defineStore('host', {
     async fetchPorts(hostId: string) {
       const api = useApi()
       this.ports = await api.get<PortDetail[]>(
-        `/scanner/hosts/${hostId}/ports/`,
+        `/hosts/${hostId}/ports/`,
       )
     },
 
     async fetchCVEs(hostId: string) {
       const api = useApi()
       this.cves = await api.get<HostCVEDetail[]>(
-        `/scanner/hosts/${hostId}/cves/`,
+        `/hosts/${hostId}/cves/`,
       )
     },
 
     async fetchRiskHistory(hostId: string, days = 30) {
       const api = useApi()
       this.riskHistory = await api.get<RiskHistoryPoint[]>(
-        `/scanner/hosts/${hostId}/risk-history/?days=${days}`,
+        `/hosts/${hostId}/risk-history/?days=${days}`,
       )
     },
 
     async updateHost(id: string, data: { exposure?: string; data_sensitivity?: number }) {
       const api = useApi()
       this.host = await api.patch<Host & { latest_risk_score?: RiskScoreDetail | null }>(
-        `/scanner/hosts/${id}/`,
+        `/hosts/${id}/`,
         data,
       )
     },

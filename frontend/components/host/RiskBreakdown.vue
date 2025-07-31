@@ -18,87 +18,47 @@ const factors = computed<Factor[]>(() => {
 
   if (f.cvss_base !== null) {
     items.push({
-      label: 'CVSS Base',
+      label: 'EXPLOITS',
       value: String(f.cvss_base),
       weight: f.cvss_base / 10,
-      color: f.cvss_base >= 9 ? '#ef4444' : f.cvss_base >= 7 ? '#f97316' : '#eab308',
+      color: '#CCFF00',
     })
   }
 
   items.push({
-    label: 'Exposure',
-    value: `${f.exposure_multiplier}x`,
-    weight: f.exposure_multiplier,
-    color: f.exposure_multiplier >= 0.9 ? '#ef4444' : f.exposure_multiplier >= 0.6 ? '#f97316' : '#22c55e',
-  })
-
-  items.push({
-    label: 'Service Risk',
-    value: `${f.service_type} (${f.service_weight})`,
-    weight: f.service_weight,
-    color: f.service_weight >= 0.8 ? '#ef4444' : f.service_weight >= 0.5 ? '#eab308' : '#22c55e',
-  })
-
-  items.push({
-    label: 'Data Sensitivity',
-    value: `${(f.data_sensitivity * 100).toFixed(0)}%`,
+    label: 'SENSITIVITY',
+    value: `${(f.data_sensitivity * 10).toFixed(1)}`,
     weight: f.data_sensitivity,
-    color: f.data_sensitivity >= 0.8 ? '#ef4444' : f.data_sensitivity >= 0.5 ? '#eab308' : '#22c55e',
+    color: '#CCFF00',
   })
 
-  if (f.exploit_available) {
-    items.push({
-      label: 'Exploit Available',
-      value: 'Yes',
-      weight: 1.0,
-      color: '#ef4444',
-    })
-  }
-
-  if (f.patch_available) {
-    items.push({
-      label: 'Patch Available',
-      value: 'Yes',
-      weight: 0.3,
-      color: '#22c55e',
-    })
-  }
+  items.push({
+    label: 'EXPOSURE',
+    value: `${(f.exposure_multiplier * 10).toFixed(1)}`,
+    weight: f.exposure_multiplier,
+    color: '#CCFF00',
+  })
 
   return items
 })
 </script>
 
 <template>
-  <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-5">
-    <h3 class="mb-4 text-sm font-medium text-gray-400">Risk Breakdown</h3>
-
-    <div class="mb-5 flex items-center gap-6 text-sm">
-      <div>
-        <span class="text-gray-500">P(exploit)</span>
-        <span class="ml-2 font-mono text-gray-200">{{ (riskScore.p_exploitable * 100).toFixed(1) }}%</span>
+  <div class="grid grid-cols-3 gap-4">
+    <div
+      v-for="f in factors"
+      :key="f.label"
+      class="border border-primary/30 bg-primary/5 p-4"
+    >
+      <div class="h-20 mb-3 bg-primary/10 border border-primary/20 flex items-end p-2">
+        <div
+          class="w-full transition-all duration-500"
+          :style="{ height: `${f.weight * 100}%`, backgroundColor: f.color, opacity: 0.6 }"
+        />
       </div>
-      <div>
-        <span class="text-gray-500">P(impact)</span>
-        <span class="ml-2 font-mono text-gray-200">{{ (riskScore.p_impact * 100).toFixed(1) }}%</span>
-      </div>
-      <div v-if="riskScore.prior_score !== null">
-        <span class="text-gray-500">Prior</span>
-        <span class="ml-2 font-mono text-gray-200">{{ riskScore.prior_score }}</span>
-      </div>
-    </div>
-
-    <div class="space-y-3">
-      <div v-for="f in factors" :key="f.label" class="space-y-1">
-        <div class="flex items-baseline justify-between text-xs">
-          <span class="text-gray-400">{{ f.label }}</span>
-          <span class="font-mono text-gray-300">{{ f.value }}</span>
-        </div>
-        <div class="h-1.5 overflow-hidden rounded-full bg-gray-800">
-          <div
-            class="h-full rounded-full transition-all duration-500"
-            :style="{ width: `${f.weight * 100}%`, backgroundColor: f.color }"
-          />
-        </div>
+      <div class="flex justify-between items-baseline">
+        <span class="text-[10px] text-zinc-400 font-bold uppercase">{{ f.label }}</span>
+        <span class="text-sm font-bold text-primary tabular-nums">{{ f.value }}</span>
       </div>
     </div>
   </div>
