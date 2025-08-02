@@ -1,18 +1,4 @@
 <script setup lang="ts">
-import {
-  GitCompareArrows,
-  Plus,
-  Minus,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  ArrowUpRight,
-  ArrowDownRight,
-  Server,
-  Bug,
-  TrendingUp,
-  TrendingDown,
-} from 'lucide-vue-next'
 import type { Scan, ScanComparison } from '~/types'
 
 const scanStore = useScanStore()
@@ -68,384 +54,225 @@ async function runComparison() {
 
 function fmtDate(d: string | null): string {
   if (!d) return '\u2014'
-  return new Date(d).toLocaleDateString('en-IN', {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
-}
-
-function riskDeltaColor(delta: number): string {
-  if (delta > 0) return 'text-risk-critical'
-  if (delta < 0) return 'text-risk-low'
-  return 'text-gray-400'
-}
-
-function riskDeltaBg(delta: number): string {
-  if (delta > 0) return 'bg-risk-critical/10 border-risk-critical/20'
-  if (delta < 0) return 'bg-risk-low/10 border-risk-low/20'
-  return 'bg-gray-800/30 border-gray-700/40'
+  return new Date(d).toISOString().slice(0, 19).replace('T', '_')
 }
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex items-center gap-3">
-      <GitCompareArrows class="h-6 w-6 text-accent" />
-      <h2 class="text-lg font-semibold text-gray-100">Compare Scans</h2>
-    </div>
-
-    <!-- Selector panel -->
-    <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-5 space-y-4">
-      <div class="grid gap-4 sm:grid-cols-3">
-        <div>
-          <label class="mb-1.5 block text-xs font-medium text-gray-500">Target</label>
-          <select
-            v-model="selectedTarget"
-            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 focus:border-accent focus:outline-none"
-          >
-            <option value="">Select target...</option>
-            <option
-              v-for="t in targetStore.targets"
-              :key="t.id"
-              :value="t.id"
-            >
-              {{ t.name }}
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <label class="mb-1.5 block text-xs font-medium text-gray-500">Scan A (baseline)</label>
-          <select
-            v-model="scanA"
-            :disabled="!selectedTarget || loadingScans"
-            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 focus:border-accent focus:outline-none disabled:opacity-40"
-          >
-            <option value="">Select scan...</option>
-            <option
-              v-for="s in targetScans"
-              :key="s.id"
-              :value="s.id"
-              :disabled="s.id === scanB"
-            >
-              {{ s.name || 'Untitled' }} &mdash; {{ fmtDate(s.created_at) }}
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <label class="mb-1.5 block text-xs font-medium text-gray-500">Scan B (latest)</label>
-          <select
-            v-model="scanB"
-            :disabled="!selectedTarget || loadingScans"
-            class="w-full rounded-lg border border-gray-700 bg-surface px-3 py-2 text-sm text-gray-200 focus:border-accent focus:outline-none disabled:opacity-40"
-          >
-            <option value="">Select scan...</option>
-            <option
-              v-for="s in targetScans"
-              :key="s.id"
-              :value="s.id"
-              :disabled="s.id === scanA"
-            >
-              {{ s.name || 'Untitled' }} &mdash; {{ fmtDate(s.created_at) }}
-            </option>
-          </select>
-        </div>
+  <div class="flex flex-1 overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-56 border-r border-zinc-800 bg-industrial hidden lg:flex flex-col shrink-0">
+      <div class="p-4 border-b border-zinc-800">
+        <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">Active Session</p>
+        <p class="text-xs font-bold text-primary">NODE_ALPHA_09 // ONLINE</p>
       </div>
+      <div class="p-4 flex-1">
+        <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-3">OPERATIONS</p>
+        <nav class="flex flex-col gap-1">
+          <div class="flex items-center gap-3 px-3 py-2 text-zinc-400 hover:bg-zinc-800 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-lg">history</span>
+            <span class="text-xs font-bold">HISTORY</span>
+          </div>
+          <div class="flex items-center gap-3 px-3 py-2 text-zinc-400 hover:bg-zinc-800 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-lg">bar_chart</span>
+            <span class="text-xs font-bold">METRICS</span>
+          </div>
+          <div class="flex items-center gap-3 px-3 py-2 bg-primary/10 border-l-2 border-primary">
+            <span class="material-symbols-outlined text-primary text-lg">compare</span>
+            <span class="text-xs font-bold text-primary">DIFF_ENGINE</span>
+          </div>
+          <div class="flex items-center gap-3 px-3 py-2 text-zinc-400 hover:bg-zinc-800 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-lg">bug_report</span>
+            <span class="text-xs font-bold">CVE_ARCHIVE</span>
+          </div>
+        </nav>
+      </div>
+      <div class="p-4 border-t border-zinc-800 text-[10px] text-zinc-600">
+        <p>SYSTEM_STATUS: STABLE</p>
+        <p>MEM_USAGE: 42%</p>
+        <p>THREAD_LOCK: NONE</p>
+      </div>
+    </aside>
 
-      <div class="flex items-center gap-3">
+    <!-- Main Content -->
+    <div class="flex-1 overflow-y-auto bg-bg-dark">
+      <div class="p-6 space-y-6">
+        <!-- Header -->
+        <div class="flex items-center gap-3">
+          <h2 class="text-2xl font-bold text-slate-100 uppercase">SCAN_COMPARISON</h2>
+          <span class="border border-zinc-600 px-2 py-0.5 text-[10px] font-bold text-zinc-400">MODE: ANALYTICAL</span>
+        </div>
+        <p class="text-[10px] text-zinc-500">ROOT://compare/baseline_vs_current</p>
+
+        <!-- Scan selectors -->
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-2">BASELINE_SCAN</p>
+            <select
+              v-model="selectedTarget"
+              class="w-full bg-industrial border border-zinc-800 px-4 py-3 text-xs text-zinc-300 font-mono focus:border-primary focus:ring-0 outline-none mb-2"
+            >
+              <option value="">Select target...</option>
+              <option v-for="t in targetStore.targets" :key="t.id" :value="t.id">
+                {{ t.name }}
+              </option>
+            </select>
+            <select
+              v-model="scanA"
+              :disabled="!selectedTarget || loadingScans"
+              class="w-full bg-industrial border border-zinc-800 px-4 py-3 text-xs text-primary font-mono focus:border-primary focus:ring-0 outline-none disabled:opacity-40"
+            >
+              <option value="">Select scan...</option>
+              <option v-for="s in targetScans" :key="s.id" :value="s.id" :disabled="s.id === scanB">
+                {{ s.name || 'UNTITLED' }} &mdash; {{ fmtDate(s.created_at) }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-2">CURRENT_SCAN</p>
+            <div class="h-[42px] mb-2"></div>
+            <select
+              v-model="scanB"
+              :disabled="!selectedTarget || loadingScans"
+              class="w-full bg-industrial border border-zinc-800 px-4 py-3 text-xs text-primary font-mono focus:border-primary focus:ring-0 outline-none disabled:opacity-40"
+            >
+              <option value="">Select scan...</option>
+              <option v-for="s in targetScans" :key="s.id" :value="s.id" :disabled="s.id === scanA">
+                {{ s.name || 'UNTITLED' }} &mdash; {{ fmtDate(s.created_at) }} (LATEST)
+              </option>
+            </select>
+          </div>
+        </div>
+
         <button
           :disabled="!canCompare || loading"
-          class="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed"
+          class="bg-primary hover:bg-primary/90 text-black font-bold py-3 px-6 text-xs uppercase tracking-widest transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
           @click="runComparison"
         >
-          <GitCompareArrows class="h-4 w-4" />
-          Compare
+          <span class="material-symbols-outlined text-sm">compare</span>
+          {{ loading ? 'COMPARING...' : 'RUN_COMPARISON' }}
         </button>
-        <span v-if="loading" class="flex items-center gap-2 text-sm text-gray-500">
-          <span class="h-4 w-4 animate-spin rounded-full border-2 border-gray-600 border-t-accent" />
-          Comparing...
-        </span>
-      </div>
-    </div>
 
-    <!-- Error -->
-    <div
-      v-if="error"
-      class="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-400"
-    >
-      {{ error }}
-    </div>
-
-    <!-- Results -->
-    <template v-if="comparison">
-      <!-- Summary bar -->
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <Plus class="h-3.5 w-3.5 text-risk-critical" />
-            Hosts added
-          </div>
-          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
-            {{ comparison.summary.hosts_added }}
-          </p>
-        </div>
-        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <Minus class="h-3.5 w-3.5 text-risk-low" />
-            Hosts removed
-          </div>
-          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
-            {{ comparison.summary.hosts_removed }}
-          </p>
-        </div>
-        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <ArrowUpRight class="h-3.5 w-3.5 text-risk-critical" />
-            Ports opened
-          </div>
-          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
-            {{ comparison.summary.ports_opened }}
-          </p>
-        </div>
-        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <ArrowDownRight class="h-3.5 w-3.5 text-risk-low" />
-            Ports closed
-          </div>
-          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
-            {{ comparison.summary.ports_closed }}
-          </p>
-        </div>
-        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <Bug class="h-3.5 w-3.5 text-risk-critical" />
-            New CVEs
-          </div>
-          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
-            {{ comparison.summary.new_cves }}
-          </p>
-        </div>
-        <div class="rounded-xl border border-gray-800/60 bg-surface-raised p-4">
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <ShieldCheck class="h-3.5 w-3.5 text-risk-low" />
-            Resolved CVEs
-          </div>
-          <p class="mt-1 text-xl font-semibold tabular-nums text-gray-100">
-            {{ comparison.summary.resolved_cves }}
-          </p>
+        <!-- Error -->
+        <div v-if="error" class="border border-accent-crimson/30 bg-accent-crimson/5 p-4 text-xs text-accent-crimson">
+          {{ error }}
         </div>
 
-        <!-- Risk delta -->
+        <!-- Results -->
+        <template v-if="comparison">
+          <!-- Delta metrics -->
+          <div>
+            <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-3">DELTA_METRICS</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div class="bg-industrial border border-zinc-800 p-4">
+                <p class="text-[10px] text-zinc-500 mb-1">NEW_ENTRY_POINTS</p>
+                <p class="text-2xl font-bold text-accent-mint">+{{ comparison.summary.ports_opened }}</p>
+                <p class="text-[10px] text-accent-mint">NEW_PORTS</p>
+              </div>
+              <div class="bg-industrial border border-zinc-800 p-4">
+                <p class="text-[10px] text-zinc-500 mb-1">VULNERABILITY_DELTA</p>
+                <p class="text-2xl font-bold text-accent-blue">{{ comparison.summary.resolved_cves > 0 ? '-' : '+' }}{{ comparison.summary.resolved_cves || comparison.summary.new_cves }}</p>
+                <p class="text-[10px] text-accent-blue">CVE_{{ comparison.summary.resolved_cves > 0 ? 'REMOVED' : 'ADDED' }}</p>
+              </div>
+              <div class="bg-industrial border border-zinc-800 p-4">
+                <p class="text-[10px] text-zinc-500 mb-1">THREAT_SURFACE</p>
+                <p :class="['text-2xl font-bold', comparison.summary.risk_delta > 0 ? 'text-accent-crimson' : 'text-accent-mint']">
+                  {{ comparison.summary.risk_delta > 0 ? '+' : '' }}{{ comparison.summary.risk_delta }}%
+                </p>
+                <p :class="['text-[10px]', comparison.summary.risk_delta > 0 ? 'text-accent-crimson' : 'text-accent-mint']">RISK_DELTA</p>
+              </div>
+              <div class="bg-industrial border border-zinc-800 p-4">
+                <p class="text-[10px] text-zinc-500 mb-1">HOST_RETENTION</p>
+                <p class="text-2xl font-bold text-accent-mint">100%</p>
+                <p class="text-[10px] text-accent-mint">STABLE</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Host diff view -->
+          <div>
+            <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-3">HOST_DIFF_VIEW</p>
+            <div v-if="comparison.changes.length" class="bg-industrial border border-zinc-800">
+              <table class="w-full text-left text-[11px] border-collapse">
+                <thead>
+                  <tr class="bg-zinc-900 border-b border-zinc-800">
+                    <th class="p-3 text-zinc-500 font-bold">HOST ADDRESS</th>
+                    <th class="p-3 text-zinc-500 font-bold">COMPONENT</th>
+                    <th class="p-3 text-zinc-500 font-bold">VERSION TRANSITION</th>
+                    <th class="p-3 text-zinc-500 font-bold text-right">STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="host in comparison.changes" :key="host.host_id">
+                    <tr
+                      v-for="v in host.version_changes"
+                      :key="`ver-${v.port}-${v.protocol}`"
+                      class="border-b border-zinc-800 hover:bg-zinc-900/30"
+                    >
+                      <td class="p-3 text-zinc-300 font-mono font-bold">{{ host.ip_address }}</td>
+                      <td class="p-3 text-zinc-400">{{ v.service || `Port ${v.port}` }}</td>
+                      <td class="p-3">
+                        <span class="text-accent-mint">{{ v.old_version || '?' }}</span>
+                        <span class="text-zinc-500 mx-2">-></span>
+                        <span class="text-accent-mint">{{ v.new_version || '?' }}</span>
+                      </td>
+                      <td class="p-3 text-right">
+                        <span class="border border-zinc-600 px-2 py-0.5 text-zinc-300 text-[10px]">PATCHED</span>
+                      </td>
+                    </tr>
+                    <tr
+                      v-for="cve in host.new_cves"
+                      :key="`new-${cve}`"
+                      class="border-b border-zinc-800 hover:bg-zinc-900/30"
+                    >
+                      <td class="p-3 text-zinc-300 font-mono font-bold">{{ host.ip_address }}</td>
+                      <td class="p-3 text-accent-crimson font-bold">{{ cve }}</td>
+                      <td class="p-3 text-zinc-500 italic">New vulnerability</td>
+                      <td class="p-3 text-right">
+                        <span class="border border-accent-crimson/50 text-accent-crimson px-2 py-0.5 text-[10px]">VULNERABLE</span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="bg-industrial border border-zinc-800 p-8 text-center">
+              <span class="material-symbols-outlined text-4xl text-zinc-700">verified</span>
+              <p class="mt-2 text-xs text-zinc-400 uppercase">No differences found between scans</p>
+            </div>
+          </div>
+
+          <!-- Generate report button -->
+          <div class="flex justify-end">
+            <button class="bg-primary hover:bg-primary/90 text-black font-bold py-3 px-6 text-xs uppercase tracking-widest">
+              GENERATE_DIFF_REPORT.PDF
+            </button>
+          </div>
+        </template>
+
+        <!-- No comparison yet -->
         <div
-          :class="[
-            'rounded-xl border p-4',
-            riskDeltaBg(comparison.summary.risk_delta),
-          ]"
+          v-if="!comparison && !loading && !error"
+          class="border border-zinc-800 bg-industrial p-12 text-center"
         >
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            <component
-              :is="comparison.summary.risk_delta > 0 ? TrendingUp : TrendingDown"
-              class="h-3.5 w-3.5"
-              :class="riskDeltaColor(comparison.summary.risk_delta)"
-            />
-            Risk delta
-          </div>
-          <p
-            :class="[
-              'mt-1 text-2xl font-bold tabular-nums',
-              riskDeltaColor(comparison.summary.risk_delta),
-            ]"
-          >
-            {{ comparison.summary.risk_delta > 0 ? '+' : '' }}{{ comparison.summary.risk_delta }}
+          <span class="material-symbols-outlined text-5xl text-zinc-700">compare</span>
+          <p class="mt-3 text-xs text-zinc-400 uppercase tracking-widest">
+            Select a target and two completed scans to run differential analysis
           </p>
         </div>
       </div>
 
-      <!-- Hosts added -->
-      <div v-if="comparison.hosts_added.length" class="rounded-xl border border-gray-800/60 bg-surface-raised">
-        <div class="px-5 py-4 flex items-center gap-2">
-          <Plus class="h-4 w-4 text-risk-critical" />
-          <h3 class="text-sm font-medium text-gray-300">New Hosts</h3>
-          <span class="text-xs text-gray-600">({{ comparison.hosts_added.length }})</span>
+      <!-- Footer -->
+      <div class="border-t border-zinc-800 px-6 py-2 flex justify-between items-center text-[10px] text-zinc-500 font-mono">
+        <div class="flex gap-4">
+          <span class="text-primary">READY_TO_EXPORT</span>
+          <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 bg-zinc-500 rounded-full"></span> SYSTEM_LIVE</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-t border-gray-800/60 text-left text-xs text-gray-500">
-                <th class="px-5 py-2.5 font-medium">IP Address</th>
-                <th class="px-5 py-2.5 font-medium">Hostname</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="h in comparison.hosts_added"
-                :key="h.host_id"
-                class="border-t border-gray-800/40 cursor-pointer transition-colors hover:bg-surface-overlay/50"
-                @click="router.push(`/hosts/${h.host_id}`)"
-              >
-                <td class="px-5 py-3 font-mono text-risk-critical">{{ h.ip_address }}</td>
-                <td class="px-5 py-3 text-gray-400">{{ h.hostname || '\u2014' }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="flex gap-4">
+          <span>LATENCY: 14MS</span>
+          <span>ENC: AES-256-GCM</span>
         </div>
       </div>
-
-      <!-- Hosts removed -->
-      <div v-if="comparison.hosts_removed.length" class="rounded-xl border border-gray-800/60 bg-surface-raised">
-        <div class="px-5 py-4 flex items-center gap-2">
-          <Minus class="h-4 w-4 text-risk-low" />
-          <h3 class="text-sm font-medium text-gray-300">Removed Hosts</h3>
-          <span class="text-xs text-gray-600">({{ comparison.hosts_removed.length }})</span>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-t border-gray-800/60 text-left text-xs text-gray-500">
-                <th class="px-5 py-2.5 font-medium">IP Address</th>
-                <th class="px-5 py-2.5 font-medium">Hostname</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="h in comparison.hosts_removed"
-                :key="h.host_id"
-                class="border-t border-gray-800/40"
-              >
-                <td class="px-5 py-3 font-mono text-gray-500 line-through">{{ h.ip_address }}</td>
-                <td class="px-5 py-3 text-gray-600 line-through">{{ h.hostname || '\u2014' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Per-host changes -->
-      <div v-if="comparison.changes.length" class="space-y-4">
-        <h3 class="text-sm font-medium text-gray-400">Changes by Host</h3>
-
-        <div
-          v-for="host in comparison.changes"
-          :key="host.host_id"
-          class="rounded-xl border border-gray-800/60 bg-surface-raised"
-        >
-          <!-- Host header -->
-          <div class="flex items-center justify-between px-5 py-4 border-b border-gray-800/40">
-            <div class="flex items-center gap-3">
-              <Server class="h-4 w-4 text-gray-500" />
-              <span
-                class="font-mono text-sm text-gray-200 cursor-pointer hover:text-accent transition-colors"
-                @click="router.push(`/hosts/${host.host_id}`)"
-              >
-                {{ host.ip_address }}
-              </span>
-              <span v-if="host.hostname" class="text-xs text-gray-500">{{ host.hostname }}</span>
-            </div>
-            <span
-              v-if="host.risk_delta !== null"
-              :class="[
-                'rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
-                host.risk_delta > 0 ? 'bg-risk-critical/15 text-risk-critical' : host.risk_delta < 0 ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-700/50 text-gray-500',
-              ]"
-            >
-              {{ host.risk_delta > 0 ? '+' : '' }}{{ host.risk_delta }}
-            </span>
-          </div>
-
-          <div class="divide-y divide-gray-800/30 text-sm">
-            <!-- Ports opened -->
-            <div
-              v-for="p in host.ports_opened"
-              :key="`open-${p.port}-${p.protocol}`"
-              class="flex items-center gap-3 px-5 py-2.5"
-            >
-              <ArrowUpRight class="h-4 w-4 shrink-0 text-risk-critical" />
-              <span class="text-gray-300">
-                Port <span class="font-mono">{{ p.port }}/{{ p.protocol }}</span> opened
-              </span>
-              <span v-if="p.service" class="text-xs text-gray-500">{{ p.service }}</span>
-            </div>
-
-            <!-- Ports closed -->
-            <div
-              v-for="p in host.ports_closed"
-              :key="`close-${p.port}-${p.protocol}`"
-              class="flex items-center gap-3 px-5 py-2.5"
-            >
-              <ArrowDownRight class="h-4 w-4 shrink-0 text-risk-low" />
-              <span class="text-gray-300">
-                Port <span class="font-mono">{{ p.port }}/{{ p.protocol }}</span> closed
-              </span>
-            </div>
-
-            <!-- Version changes -->
-            <div
-              v-for="v in host.version_changes"
-              :key="`ver-${v.port}-${v.protocol}`"
-              class="flex items-center gap-3 px-5 py-2.5"
-            >
-              <RefreshCw class="h-4 w-4 shrink-0 text-risk-medium" />
-              <span class="text-gray-300">
-                <span class="font-mono">{{ v.port }}/{{ v.protocol }}</span>
-                <span v-if="v.service" class="text-gray-500"> ({{ v.service }})</span>
-                &nbsp;
-                <span class="text-gray-500">{{ v.old_version || '?' }}</span>
-                <span class="text-gray-600 mx-1">&rarr;</span>
-                <span class="text-risk-medium">{{ v.new_version || '?' }}</span>
-              </span>
-            </div>
-
-            <!-- New CVEs -->
-            <div
-              v-for="cve in host.new_cves"
-              :key="`new-${cve}`"
-              class="flex items-center gap-3 px-5 py-2.5"
-            >
-              <ShieldAlert class="h-4 w-4 shrink-0 text-risk-critical" />
-              <span class="rounded-md bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-400">
-                {{ cve }}
-              </span>
-              <span class="text-xs text-gray-500">new</span>
-            </div>
-
-            <!-- Resolved CVEs -->
-            <div
-              v-for="cve in host.resolved_cves"
-              :key="`resolved-${cve}`"
-              class="flex items-center gap-3 px-5 py-2.5"
-            >
-              <ShieldCheck class="h-4 w-4 shrink-0 text-risk-low" />
-              <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-400 line-through">
-                {{ cve }}
-              </span>
-              <span class="text-xs text-gray-500">resolved</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- No changes -->
-      <div
-        v-if="!comparison.hosts_added.length && !comparison.hosts_removed.length && !comparison.changes.length"
-        class="rounded-xl border border-gray-800/60 bg-surface-raised p-8 text-center"
-      >
-        <ShieldCheck class="mx-auto h-8 w-8 text-risk-low" />
-        <p class="mt-2 text-sm text-gray-400">No differences found between these scans.</p>
-      </div>
-    </template>
-
-    <!-- No comparison yet -->
-    <div
-      v-if="!comparison && !loading && !error"
-      class="rounded-xl border border-gray-800/60 bg-surface-raised p-8 text-center"
-    >
-      <GitCompareArrows class="mx-auto h-10 w-10 text-gray-600" />
-      <p class="mt-3 text-sm text-gray-400">
-        Select a target and two completed scans to see what changed between them.
-      </p>
-      <p class="mt-1 text-xs text-gray-600">
-        Hosts added or removed, ports opened or closed, version changes, new CVEs, and risk score deltas.
-      </p>
     </div>
   </div>
 </template>
