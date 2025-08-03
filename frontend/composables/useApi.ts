@@ -42,6 +42,7 @@ export function useApi() {
         if (response.status === 401) {
           // TODO: attempt token refresh before clearing
           clearTokens()
+          navigateTo('/login')
         }
       },
     })
